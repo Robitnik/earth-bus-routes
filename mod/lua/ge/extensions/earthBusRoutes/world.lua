@@ -460,16 +460,30 @@ function M.accel(veh, dt)
   return acc.aLong, acc.aLat
 end
 
--- The bus's destination sign / next-stop screen (the stock bus controller's own event)
-function M.busDisplay(veh, route, stopsAhead)
+-- The bus's destination signs / stop-list screens. Two events, both only when something changed:
+--  * the stock bus controller's own 'bus_onRouteChange' (the stock buses' pages: citybus, Karosa, Wentward, Solaris ...);
+--  * the ebr contract 'ebr_busInfo' v1 (bus_displays/docs/API.md): everything a screen can show (number if any, from, to, via, the
+--    colour, the next stops, "stop 4 of 16", the clock, the language). Any bus with the ebrBusInfo controller takes it.
+-- `extra`: { state = 'driving' | 'atStop' | 'off', index, total, clock = 'HH:MM', lang }. state 'off' = not in service (sign blank).
+function M.busDisplay(veh, route, stopsAhead, extra)
   if not veh then return end
-  local tasklist = {}
-  for i, s in ipairs(stopsAhead or {}) do tasklist[i] = { 'earthstop' .. i, s.name } end
-  local data = { direction = route.to or route.name or '', routeID = route.ref, routeId = route.ref,
+  route, extra = route or {}, extra or {}
+  local off = extra.state == 'off'
+  local tasklist, stops = {}, {}
+  for i, s in ipairs(stopsAhead or {}) do
+    tasklist[i] = { 'earthstop' .. i, s.name }
+    stops[i] = { name = s.name, eta = s.eta }
+  end
+  local data = { direction = off and 'Not in Service' or route.to or route.name or '', routeID = route.ref, routeId = route.ref,
     routeColor = route.colour, tasklist = tasklist }
+  local info = { v = 1, state = extra.state or 'driving', ref = (not off and route.ref) or '', from = route.from, to = route.to or route.name,
+    via = route.via or (route.tags and route.tags.via), colour = route.colour, stops = stops, index = extra.index, total = extra.total,
+    clock = extra.clock, lang = extra.lang }
   try(function()
     veh:queueLuaCommand("if controller and controller.onGameplayEvent then controller.onGameplayEvent('bus_onRouteChange'," ..
       serialize(data) .. ") end")
+    veh:queueLuaCommand("if controller and controller.onGameplayEvent then controller.onGameplayEvent('ebr_busInfo'," ..
+      serialize(info) .. ") end")
   end)
 end
 

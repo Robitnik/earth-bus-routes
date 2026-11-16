@@ -290,4 +290,53 @@ function T.the_indicators_are_read_defensively()
   _G.core_vehicleBridge = nil
 end
 
+-- The bus's screens: the stock event and the ebr contract's (bus_displays/docs/API.md) go to the vehicle, the contract's one with everything.
+local function luaOf(cmd)               -- the table inside "...controller.onGameplayEvent('name', <table>) end"
+  local name, body = cmd:match("onGameplayEvent%('([%w_]+)',(.*)%) end$")
+  return name, assert(load('return ' .. body))()
+end
+
+local function installSerialize()
+  _G.serialize = function(v)
+    if type(v) ~= 'table' then return type(v) == 'string' and string.format('%q', v) or tostring(v) end
+    local parts = {}
+    for k, x in pairs(v) do parts[#parts + 1] = '[' .. (type(k) == 'string' and string.format('%q', k) or tostring(k)) .. ']=' .. _G.serialize(x) end
+    return '{' .. table.concat(parts, ',') .. '}'
+  end
+end
+
+function T.the_bus_screens_get_the_stock_event_and_the_contract()
+  H.reset()
+  installSerialize()
+  local sent = {}
+  local veh = { queueLuaCommand = function(_, c) sent[#sent + 1] = c end }
+  local world = require('earthBusRoutes/world')
+  local route = { ref = '363', from = 'A', to = 'Police', colour = '#c0392b', tags = { via = 'pres X' } }
+  world.busDisplay(veh, route, { { name = 'Skola', eta = 60 }, { name = 'Hlavnov' } }, { state = 'atStop', index = 4, total = 16, clock = '14:05', lang = 'cs' })
+  assert(#sent == 2)
+  local n1, stock = luaOf(sent[1])
+  assert(n1 == 'bus_onRouteChange' and stock.direction == 'Police' and stock.routeID == '363' and stock.tasklist[2][2] == 'Hlavnov')
+  local n2, info = luaOf(sent[2])
+  assert(n2 == 'ebr_busInfo' and info.v == 1 and info.state == 'atStop' and info.ref == '363' and info.to == 'Police' and info.from == 'A')
+  assert(info.via == 'pres X' and info.colour == '#c0392b' and info.index == 4 and info.total == 16 and info.clock == '14:05' and info.lang == 'cs')
+  assert(info.stops[1].name == 'Skola' and info.stops[1].eta == 60 and info.stops[2].name == 'Hlavnov')
+end
+
+function T.a_line_without_a_number_sends_an_empty_one_and_off_blanks_the_sign()
+  H.reset()
+  installSerialize()
+  local sent = {}
+  local veh = { queueLuaCommand = function(_, c) sent[#sent + 1] = c end }
+  local world = require('earthBusRoutes/world')
+  world.busDisplay(veh, { to = 'Nachod' }, {}, nil)
+  local _, info = luaOf(sent[2])
+  assert(info.ref == '' and info.to == 'Nachod' and info.state == 'driving')
+  sent = {}
+  world.busDisplay(veh, {}, {}, { state = 'off' })
+  local _, stock = luaOf(sent[1])
+  local _, off = luaOf(sent[2])
+  assert(off.state == 'off' and off.ref == '' and stock.direction == 'Not in Service')
+  world.busDisplay(nil, {}, {}, {})                      -- no vehicle: nothing, no error
+end
+
 return T

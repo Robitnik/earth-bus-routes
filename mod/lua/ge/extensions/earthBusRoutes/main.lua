@@ -1327,6 +1327,13 @@ local function stopsAhead(t, n)
   return out
 end
 
+-- What the bus's screens show besides the line (bus_displays contract): where in the line it is, the clock, the language
+local function displayExtra(t, state)
+  local c = tonumber(t.clock)
+  local clock = c and string.format('%02d:%02d', math.floor(c / 3600) % 24, math.floor(c / 60) % 60) or nil
+  return { state = state or 'driving', index = t.idx, total = #t.route.stops, clock = clock, lang = texts.lang() }
+end
+
 -- ---- transfers (plan 006 stage C): what arrives at the stops ahead ------------------------------------------------------------------
 
 -- The lines of the map's cell that call at a stop (for a guess where the timetables do not reach): { { ref, to, kind } }, and
@@ -1402,7 +1409,7 @@ local function beginTrip(plan, rotate)
     S.hudAsked = true
     world.toast(texts.t('hudAdded'), 7)
   end
-  world.busDisplay(veh, plan.route, stopsAhead(S.trip))
+  world.busDisplay(veh, plan.route, stopsAhead(S.trip), displayExtra(S.trip))
   gpsAhead(S.trip)
   pcall(askConnections, S.trip)
   S.screen = 'trip'
@@ -1605,6 +1612,7 @@ local function finishTrip(t)
   S.finishedLast = lastStop and { name = lastStop.name, lat = lastStop.lat, lon = lastStop.lon, station = lastStop.station } or nil
   S.finishedStation = S.sel.station
   S.trip = nil
+  pcall(world.busDisplay, t.veh, {}, {}, { state = 'off', lang = texts.lang() })          -- the trip is over: the screens say so
   endClockAndGps()
   S.screen = 'result'
   publish()
@@ -1637,6 +1645,7 @@ function M.careerRank() return careersvc.rank() end
 function M.uiCancelTrip()
   if not S.trip then return end
   if shiftrun.onCancel() then return end                       -- cancelling a trip of a shift ends the shift
+  pcall(world.busDisplay, S.trip.veh, {}, {}, { state = 'off', lang = texts.lang() })
   S.trip = nil
   endClockAndGps()
   S.screen = 'nearby'
@@ -1707,9 +1716,9 @@ local function handleEvents(t)
   for _, e in ipairs(trip.takeEvents(t)) do
     if e.name == 'arrived' then
       careersvc.arrived(e.data.stop)
-      world.busDisplay(t.veh, t.route, stopsAhead(t))
+      world.busDisplay(t.veh, t.route, stopsAhead(t), displayExtra(t, 'atStop'))
     elseif e.name == 'departed' then
-      world.busDisplay(t.veh, t.route, stopsAhead(t))
+      world.busDisplay(t.veh, t.route, stopsAhead(t), displayExtra(t))
       gpsAhead(t)
       S.doneStop = { index = e.data.index, at = S.markerClock or 0, state = 'done' }     -- its bay turns green and fades
       pcall(askConnections, t)
@@ -1720,7 +1729,7 @@ local function handleEvents(t)
       pcall(askConnections, t)
     elseif e.name == 'passed' then
       S.doneStop = { index = e.data.index, at = S.markerClock or 0, state = 'passed' }   -- nobody wanted it: pale blue, fading
-      world.busDisplay(t.veh, t.route, stopsAhead(t))
+      world.busDisplay(t.veh, t.route, stopsAhead(t), displayExtra(t))
       gpsAhead(t)
     elseif e.name == 'bell' then
       world.stopBell()
