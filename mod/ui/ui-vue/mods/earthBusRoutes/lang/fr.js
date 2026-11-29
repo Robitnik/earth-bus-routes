@@ -521,4 +521,10 @@ export default {
   "duty.err.service_down": "Le service de données ne répond pas.",
   "duty.err.failed": "Une erreur est survenue : voir le journal du jeu.",
   "duty.err.noworld": "Le monde BeamNG.Earth n'est pas encore prêt.",
+  "duty.no": "Service {no}",
+  "dutyres.title": "Service {no} terminé",
+  "dutyres.trips": "{n} courses",
+  "dutyres.reportLate": "Monté avec {n} min de retard",
+  "dutyres.done": "{n} courses sur {of} effectuées",
+  "duty.livery": "livrée {op}",
 }

@@ -521,4 +521,10 @@ export default {
   "duty.err.service_down": "Der Datendienst antwortet nicht.",
   "duty.err.failed": "Etwas ist schiefgegangen: siehe das Spielprotokoll.",
   "duty.err.noworld": "Die BeamNG.Earth-Welt ist noch nicht bereit.",
+  "duty.no": "Dienst {no}",
+  "dutyres.title": "Dienst {no} beendet",
+  "dutyres.trips": "{n} Fahrten",
+  "dutyres.reportLate": "{n} Min. zu spät eingestiegen",
+  "dutyres.done": "{n} von {of} Fahrten gefahren",
+  "duty.livery": "in Farben von {op}",
 }

@@ -340,3 +340,8 @@ Object.assign(HUD_STATES, {
   dutyswap: { layover: { ref: "305", colour: "#2f9e8f", from: "Náchod, aut. st.", to: "Police n.Met., aut. st.", planned: 33000, departs: 33000, remaining: 1260,
     late: 0, number: 5, away: true, loading: false, endsIn: 16000, units: "km/h", swap: { no: 41, name: "Mercedes-Benz Sprinter CDS Náchod", dist: 38 } } },
 })
+dutySheet.no = 14
+MENU_STATES.dutyresult = JSON.parse(JSON.stringify(MENU_STATES.shiftresult))
+MENU_STATES.dutyresult.shift.result.source = "duty"
+MENU_STATES.dutyresult.shift.result.duty = { no: 14, place: "Náchod, aut. st.", from: "05:30", to: "13:30", planned: 7, reportLate: 300,
+  buses: [{ no: 23, name: "SOR CN(G) 12 CN 12 CDS Náchod (6M)", class: "regional", trips: 4 }, { no: 41, name: "Mercedes-Benz Sprinter CDS Náchod", class: "mini", trips: 2 }] }

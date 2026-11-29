@@ -325,4 +325,34 @@ function T.the_next_bus_is_not_put_where_the_player_stands_in_the_old_one()
   assert(geo.dist(taken.lat, taken.lon, s.lat, s.lon) <= 120, 'still at its stop (a trip begins within 120 m)')
 end
 
+-- ---- stage D: liveries, the duty's number, the summary ------------------------------------------------------------------------
+
+function T.a_bus_in_the_livery_of_the_lines_operator_is_recognised_and_likelier()
+  local cds = { model = 'sor_cn12', config = 'diesel_cds_6m', name = 'SOR CN(G) 12 CN 12 CDS Náchod (6M)', class = 'regional', capacity = 70, own = true }
+  local pt = { model = 'sor_cn12', config = 'diesel_ptransport_6m', name = 'SOR CN(G) 12 CN 12 P-transport Broumov (6M)', class = 'regional', capacity = 70, own = true }
+  local csad = { model = 'karosa', config = 'csad_trutnov', name = 'Karosa C735 ČSAD Trutnov', class = 'regional', capacity = 70, own = true }
+  assert(fleetcat.ofOperator(cds, 'CDS Náchod') and not fleetcat.ofOperator(pt, 'CDS Náchod'))
+  assert(fleetcat.ofOperator(pt, 'P-Transport s.r.o.') and not fleetcat.ofOperator(cds, 'P-Transport s.r.o.'))
+  assert(fleetcat.ofOperator(csad, 'CSAD Trutnov a.s.'), 'accents and case do not matter')
+  assert(not fleetcat.ofOperator(cds, nil) and not fleetcat.ofOperator(cds, 'Autobusy'))
+  local rand = require('earthBusRoutes/demand').rng(11)
+  local n = 0
+  for _ = 1, 400 do if fleetcat.pick({ cds, pt, csad }, 'regional', 'any', rand, nil, nil, 'P-Transport') == pt then n = n + 1 end end
+  assert(n > 250, 'the operator\'s livery picked ' .. n .. ' of 400')
+end
+
+function T.a_duty_has_a_number_and_its_summary_names_the_buses()
+  local d = assert(build({ minutes = 480, swaps = 2 }))
+  local d2 = assert(build({ minutes = 480, swaps = 2 }))
+  assert(type(d.no) == 'number' and d.no >= 10 and d.no < 100 and d.no == d2.no, 'a stable number: ' .. tostring(d.no))
+  assert(duty.sheet(d).no == d.no)
+  local records = {}
+  for k = 1, #d.trips - 1 do records[k] = { late = k == 1 and 240 or 0 } end
+  local sum = duty.summary(d, records)
+  assert(sum.no == d.no and sum.planned == #d.trips and #sum.buses == #d.buses and sum.reportLate == 240)
+  local driven = 0
+  for _, b in ipairs(sum.buses) do driven = driven + b.trips assert(b.no and b.name) end
+  assert(driven == #records, 'the trips of the buses add up: ' .. driven)
+end
+
 return T

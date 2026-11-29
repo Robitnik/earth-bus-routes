@@ -58,7 +58,7 @@
     </div>
 
     <div v-if="d && d.sheet" class="sheet" role="table" :aria-label="t('duty.title')">
-      <div class="sheet-head">{{ t("duty.sheet", { place: d.sheet.place, from: d.sheet.from, to: d.sheet.to, trips: d.sheet.trips, buses: d.sheet.buses }) }}</div>
+      <div class="sheet-head"><span class="duty-no">{{ t("duty.no", { no: d.sheet.no }) }}</span> {{ t("duty.sheet", { place: d.sheet.place, from: d.sheet.from, to: d.sheet.to, trips: d.sheet.trips, buses: d.sheet.buses }) }}</div>
       <div v-for="(r, i) in d.sheet.rows" :key="i" class="srow" :class="r.kind" role="row">
         <span class="at">{{ r.at }}</span>
         <template v-if="r.kind === 'trip'">
@@ -130,6 +130,7 @@ function busInfo(b) {
   const parts = [t("duty.class." + b.class)]
   if (b.gearbox) parts.push(t("duty.gb." + b.gearbox))
   if (b.own) parts.push(t("duty.own"))
+  if (b.livery) parts.push(t("duty.livery", { op: b.livery }))
   if (b.gearboxMissed) parts.push(t("duty.gbMissed"))
   return parts.join(" · ")
 }
@@ -160,6 +161,7 @@ p { margin: 0; line-height: 1.35; }
 .warn { color: var(--late); font-size: 13px; }
 .sheet { display: flex; flex-direction: column; border-radius: 10px; background: var(--panel-3); overflow: hidden; }
 .sheet-head { padding: 10px 12px; font-weight: 700; box-shadow: inset 0 -1px 0 var(--hair); }
+.duty-no { padding: 1px 8px; margin-right: 6px; border-radius: 5px; background: var(--line); color: var(--ink-on-line); }
 .srow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; box-shadow: inset 0 -1px 0 var(--hair);
   &.report, &.swap { background: rgba(255, 255, 255, 0.04); }
   &.break, &.run, &.end { color: var(--muted); } }

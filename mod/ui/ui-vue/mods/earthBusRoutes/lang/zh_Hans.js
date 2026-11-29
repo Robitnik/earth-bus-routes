@@ -521,4 +521,10 @@ export default {
   "duty.err.service_down": "数据服务没有响应。",
   "duty.err.failed": "出了点问题：请查看游戏日志。",
   "duty.err.noworld": "BeamNG.Earth 的世界还没准备好。",
+  "duty.no": "班次 {no}",
+  "dutyres.title": "班次 {no} 结束",
+  "dutyres.trips": "{n} 趟",
+  "dutyres.reportLate": "晚了 {n} 分钟上车",
+  "dutyres.done": "完成 {of} 趟中的 {n} 趟",
+  "duty.livery": "{op} 涂装",
 }

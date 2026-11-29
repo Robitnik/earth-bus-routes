@@ -521,4 +521,10 @@ export default {
   "duty.err.service_down": "Usługa danych nie odpowiada.",
   "duty.err.failed": "Coś poszło nie tak: zajrzyj do logu gry.",
   "duty.err.noworld": "Świat BeamNG.Earth nie jest jeszcze gotowy.",
+  "duty.no": "Służba {no}",
+  "dutyres.title": "Służba {no} zakończona",
+  "dutyres.trips": "kursów: {n}",
+  "dutyres.reportLate": "Wsiadłeś {n} min za późno",
+  "dutyres.done": "Przejechano {n} z {of} kursów",
+  "duty.livery": "malowanie {op}",
 }

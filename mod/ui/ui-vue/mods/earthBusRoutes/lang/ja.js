@@ -521,4 +521,10 @@ export default {
   "duty.err.service_down": "データサービスが応答しません。",
   "duty.err.failed": "問題が発生しました。ゲームのログを確認してください。",
   "duty.err.noworld": "BeamNG.Earth の世界がまだ準備できていません。",
+  "duty.no": "勤務 {no}",
+  "dutyres.title": "勤務 {no} 終了",
+  "dutyres.trips": "{n} 運行",
+  "dutyres.reportLate": "{n} 分遅れて乗車",
+  "dutyres.done": "{of} 運行中 {n} 運行を運転",
+  "duty.livery": "{op} 塗装",
 }

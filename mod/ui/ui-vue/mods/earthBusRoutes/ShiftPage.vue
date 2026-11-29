@@ -42,8 +42,9 @@
   <section v-else-if="s.screen === 'shiftResult' && res" class="shift card">
     <div class="res-head">
       <div>
-        <h2>{{ t("shiftres.title") }}</h2>
-        <div class="muted">
+        <h2>{{ res.duty ? t("dutyres.title", { no: res.duty.no }) : t("shiftres.title") }}</h2>
+        <div v-if="res.duty" class="muted">{{ res.duty.place }} · {{ res.duty.from }}–{{ res.duty.to }}</div>
+        <div v-else class="muted">
           {{ t("shiftres.source." + res.source) }}<template v-if="res.depot"> · {{ t(res.depot === "station" ? "shiftres.station" : "shiftres.depot") }}</template>
         </div>
       </div>
@@ -67,6 +68,11 @@
       <b v-if="res.career.rankUp">{{ t("res.rankUp", { rank: t("rank." + res.career.rankUp) }) }}</b>
       <span v-for="id in res.career.unlocked" :key="id">★ {{ t("res.unlocked") }}: {{ t("ach." + id) }}</span>
     </p>
+    <div v-if="res.duty" class="duty-buses">
+      <span v-for="b in res.duty.buses" :key="b.no" class="bus-chip">№ {{ b.no }} · {{ b.name }} · {{ t("dutyres.trips", { n: b.trips }) }}</span>
+      <span v-if="res.duty.reportLate > 60" class="late small">{{ t("dutyres.reportLate", { n: Math.ceil(res.duty.reportLate / 60) }) }}</span>
+      <span v-if="res.count < res.duty.planned" class="muted small">{{ t("dutyres.done", { n: res.count, of: res.duty.planned }) }}</span>
+    </div>
     <ol class="trips">
       <li v-for="(tr, i) in res.trips" :key="i">
         <span class="plate" :style="{ background: tr.colour || '#4aa3df', color: ink(tr.colour) }">{{ tr.ref }}</span>
@@ -125,4 +131,6 @@ p { margin: 0; line-height: 1.4; }
   .g { font-size: 20px; min-width: 24px; text-align: center; color: var(--line); } }
 .small { font-size: 13px; }
 .career-note { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font-size: 14px; b { color: var(--led, inherit); } }
+.duty-buses { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; }
+.bus-chip { padding: 3px 10px; border-radius: 99px; background: var(--panel-3); font-size: 13px; font-weight: 700; }
 </style>

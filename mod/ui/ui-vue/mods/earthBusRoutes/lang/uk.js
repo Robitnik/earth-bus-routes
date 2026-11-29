@@ -521,4 +521,10 @@ export default {
   "duty.err.service_down": "Служба даних не відповідає.",
   "duty.err.failed": "Щось пішло не так: дивіться лог гри.",
   "duty.err.noworld": "Світ BeamNG.Earth ще не готовий.",
+  "duty.no": "Наряд {no}",
+  "dutyres.title": "Наряд {no} завершено",
+  "dutyres.trips": "рейсів: {n}",
+  "dutyres.reportLate": "Сіли в автобус на {n} хв пізніше",
+  "dutyres.done": "Проїхано рейсів: {n} з {of}",
+  "duty.livery": "лівреї {op}",
 }

@@ -23,6 +23,8 @@ M.FALLBACK = { city = { 'regional', 'coach' }, regional = { 'coach', 'city', 'ar
 M.MARGIN = 1.15             -- a bus carries the most people of its trips with this much room to spare
 M.OWN_WEIGHT = 3            -- a bus of a mod is picked this many times more often than one of the game (the player's own)
 M.REGION_WEIGHT = 2         -- ... and one of the country the duty is in this many times more often
+M.OPERATOR_WEIGHT = 4       -- ... and one in the livery of the line's operator (its name in the configuration's: "SOR CN 12 CDS Náchod"
+                            -- on a line of "CDS Náchod", "diesel_ptransport_6m" on one of "P-Transport") this many times
 
 -- Buses the game knows only from their mods: model key (lower case) -> { length m, class }; a configuration's name can still
 -- change the class (an Urbino 18 is articulated, a Karosa B is a city bus)
@@ -47,6 +49,31 @@ M.COUNTRY_CC = {
 }
 
 local function lower(s) return tostring(s or ''):lower() end
+
+-- the words of a name, lower case, without the accents of the Czech, Slovak and Polish letters and without hyphens ("P-Transport" ->
+-- "ptransport", "ČSAD" -> "csad"); words shorter than 3 letters and the ones every bus has are left out
+local FOLD = { ['á'] = 'a', ['č'] = 'c', ['ď'] = 'd', ['é'] = 'e', ['ě'] = 'e', ['í'] = 'i', ['ň'] = 'n', ['ó'] = 'o', ['ř'] = 'r', ['š'] = 's',
+  ['ť'] = 't', ['ú'] = 'u', ['ů'] = 'u', ['ý'] = 'y', ['ž'] = 'z', ['ą'] = 'a', ['ć'] = 'c', ['ę'] = 'e', ['ł'] = 'l', ['ń'] = 'n',
+  ['ś'] = 's', ['ź'] = 'z', ['ż'] = 'z', ['Á'] = 'a', ['Č'] = 'c', ['Ď'] = 'd', ['É'] = 'e', ['Ě'] = 'e', ['Í'] = 'i', ['Ň'] = 'n',
+  ['Ó'] = 'o', ['Ř'] = 'r', ['Š'] = 's', ['Ť'] = 't', ['Ú'] = 'u', ['Ů'] = 'u', ['Ý'] = 'y', ['Ž'] = 'z', ['Ł'] = 'l', ['Ś'] = 's', ['Ż'] = 'z' }
+local COMMON = { bus = true, buses = true, autobus = true, autobusy = true, diesel = true, cng = true, base = true, city = true, line = true,
+  the = true, und = true, ['and'] = true, spol = true, sro = true, gmbh = true, transport = true, doprava = true }
+function M.words(s)
+  s = tostring(s or ''):gsub('[\195-\197][\128-\191]', function(c) return FOLD[c] or c end):lower():gsub('%-', '')
+  local out = {}
+  for w in s:gmatch('[%w\128-\255]+') do
+    if #w >= 3 and not COMMON[w] then out[w] = true end
+  end
+  return out
+end
+
+-- does a bus (its name and configuration) wear the livery of `operator` (a line's operator or network)?
+function M.ofOperator(e, operator)
+  if not operator or operator == '' then return false end
+  local mine = M.words(tostring(e.name or '') .. ' ' .. tostring(e.config or ''))
+  for w in pairs(M.words(operator)) do if mine[w] then return true end end
+  return false
+end
 
 -- 'manual' | 'auto' | nil (not said) from a configuration's Transmission and name ("6-speed manual", "Automatic", "(6M)", "(6A)")
 function M.gearbox(transmission, name)
@@ -173,9 +200,9 @@ function M.needClass(cat, kind, load, gearbox, want)
   return nil, false
 end
 
--- A bus of `class` for a duty: random but weighted (the player's mods, the country), never `avoid` (the bus of the part before)
--- when there is another. rand() in [0, 1). Returns the catalogue entry, gearboxMissed.
-function M.pick(cat, class, gearbox, rand, cc, avoid)
+-- A bus of `class` for a duty: random but weighted (the player's mods, the country, the operator's livery), never `avoid` (the bus of
+-- the part before) when there is another. rand() in [0, 1). Returns the catalogue entry, gearboxMissed.
+function M.pick(cat, class, gearbox, rand, cc, avoid, operator)
   for _, gb in ipairs({ gearbox, 'any' }) do
     local cands, total = {}, 0
     for _, e in ipairs(cat or {}) do
@@ -190,6 +217,7 @@ function M.pick(cat, class, gearbox, rand, cc, avoid)
       local w = {}
       for i, e in ipairs(cands) do
         w[i] = (e.own and M.OWN_WEIGHT or 1) * ((cc and e.cc == cc) and M.REGION_WEIGHT or 1)
+          * (M.ofOperator(e, operator) and M.OPERATOR_WEIGHT or 1)
         total = total + w[i]
       end
       local r = rand() * total

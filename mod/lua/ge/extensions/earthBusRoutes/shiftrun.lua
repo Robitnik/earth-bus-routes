@@ -385,6 +385,10 @@ function M.finish(now)
   if H.dutyEnd then pcall(H.dutyEnd, sh) end
   sh.walk = nil
   local res = shift.result(sh)
+  if sh.duty then
+    local okD, sum = pcall(require('earthBusRoutes/duty').summary, sh.duty, res.trips)
+    if okD then res.duty = sum end
+  end
   sh.layover, sh.run = nil, nil
   pcall(main.careerSetShift, false)
   if res.count > 0 then

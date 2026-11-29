@@ -277,6 +277,7 @@ function M.build(o)
       partial = c.i > 1 or c.e < #r.stops, short = c.short, peak = peakAt(c.at, o.day), kind = kind,
       load = load, want = want, usual = usual,
       entryTrip = shifted(c.tr, c.base), known = known[c.v.key] == true, key = c.v.key,
+      operator = r.operator or (r.tags and r.tags.operator) or r.network,
       breakBefore = breakPending and M.BREAK_S or nil,
     }
     breakPending = false
@@ -290,6 +291,7 @@ function M.build(o)
   if not buses then return nil, why end
   local lastStop = trips[#trips].route.stops[trips[#trips].endIndex]
   return {
+    no = 10 + math.floor(demand.rng(demand.hashSeed(seed, 'no'))() * 89),     -- the duty's number on the sheet ("výkon 14")
     hub = hub, startClock = start, reportClock = start, endClock = endClock, minutes = minutes, trips = trips, buses = buses,
     breakAt = breakAt, seed = seed, gearbox = o.gearbox or 'any', swaps = o.swaps or 0, priority = priority,
     runHome = geo.dist(lastStop.lat, lastStop.lon, hub.lat, hub.lon) > M.HUB_M and { name = hub.name, lat = hub.lat, lon = hub.lon } or nil,
@@ -370,8 +372,18 @@ function M.assignBuses(trips, o, seed)
   end
   local prev
   for bi, b in ipairs(buses) do
+    -- the operator most of the part's trips belong to: its livery is likelier
+    local ops, operator, most = {}, nil, 0
+    for k = b.from, b.to do
+      local op = trips[k].operator
+      if op then
+        ops[op] = (ops[op] or 0) + 1
+        if ops[op] > most then operator, most = op, ops[op] end
+      end
+    end
+    b.operator = operator
     local cls, missed = fleetcat.needClass(cat, b.kind, b.load, o.gearbox, b.cls)
-    local e, missed2 = fleetcat.pick(cat, cls, o.gearbox, rand, o.cc, prev)
+    local e, missed2 = fleetcat.pick(cat, cls, o.gearbox, rand, o.cc, prev, operator)
     if not e then return nil, 'nobus' end
     b.class, b.entry, b.gearboxMissed, b.no = cls, e, missed or missed2, fleetNo()
     prev = e
@@ -435,6 +447,20 @@ function M.swapSpot(route, startIndex, oldLat, oldLon)
   return spot
 end
 
+-- What the summary of a finished duty adds: its number, the station, the buses with the trips each drove, how late the player got in
+-- the first time. `records` = the shift's trip records (shift.lua), in the duty's order.
+function M.summary(d, records)
+  local buses = {}
+  for bi, b in ipairs(d.buses) do buses[bi] = { no = b.no, name = b.entry.name, class = b.class, trips = 0 } end
+  for k = 1, #(records or {}) do
+    local t = d.trips[k]
+    if t and buses[t.bus] then buses[t.bus].trips = buses[t.bus].trips + 1 end
+  end
+  local first = records and records[1]
+  return { no = d.no, place = d.hub.name, from = M.clockLabel(d.startClock), to = M.clockLabel(d.endClock), planned = #d.trips, buses = buses,
+    reportLate = first and first.late or 0 }
+end
+
 -- The duty's trips as the shift (shift.lua, source 'duty') chains them
 function M.chain(d)
   local out = {}
@@ -456,7 +482,8 @@ function M.sheet(d)
   local rows = {}
   local b1 = d.buses[1]
   local function busOf(b)
-    return { no = b.no, name = b.entry.name, class = b.class, gearbox = b.entry.gearbox, own = b.entry.own, gearboxMissed = b.gearboxMissed }
+    return { no = b.no, name = b.entry.name, class = b.class, gearbox = b.entry.gearbox, own = b.entry.own, gearboxMissed = b.gearboxMissed,
+      livery = fleetcat.ofOperator(b.entry, b.operator) and b.operator or nil }
   end
   rows[#rows + 1] = { kind = 'report', at = clock(d.reportClock), bus = busOf(b1), place = d.hub.name }
   for k, t in ipairs(d.trips) do
@@ -475,7 +502,7 @@ function M.sheet(d)
   local last = d.trips[#d.trips]
   if d.runHome then rows[#rows + 1] = { kind = 'run', at = clock(last.arrive), place = d.runHome.name } end
   rows[#rows + 1] = { kind = 'end', at = clock(math.max(last.arrive, d.endClock)), place = d.runHome and d.runHome.name or last.to }
-  return { place = d.hub.name, from = clock(d.startClock), to = clock(d.endClock), minutes = d.minutes, trips = #d.trips,
+  return { no = d.no, place = d.hub.name, from = clock(d.startClock), to = clock(d.endClock), minutes = d.minutes, trips = #d.trips,
     buses = #d.buses, gearbox = d.gearbox, rows = rows }
 end
 

@@ -311,6 +311,7 @@ function M.uiDutyStart()
   local function beginReplaced()
     local ok, veh = giveBus(b1)
     if ok then world.toast(texts.t('dutyBus', { no = b1.no, name = b1.entry.name }), 8) end
+    if S.shift then S.shift.busNo = b1.no end
     later(M.SPAWN_WAIT_S, function()
       local sh = S.shift
       if sh and veh then
@@ -333,7 +334,7 @@ function M.uiDutyStart()
     end
     local sh = S.shift
     if not sh then return end
-    sh.vehId = busId
+    sh.vehId, sh.busNo = busId, b1.no
     sh.walk = { plan = plan, busId = busId, no = b1.no, name = b1.entry.name, lat = spots.bus.lat, lon = spots.bus.lon,
       clock0 = d.reportClock, elapsed = 0, clock = d.reportClock, hudTimer = 0 }
     world.clockBegin()
@@ -381,7 +382,7 @@ function M.swap(sh, nxt)
     if spot then
       local id, why = world.spawnParkedBus(b.entry.model, b.entry.config, spot.lat, spot.lon, spot.aheadLat, spot.aheadLon)
       if id then
-        sh.vehId, sh.veh = id, world.vehicleById(id)
+        sh.vehId, sh.veh, sh.busNo = id, world.vehicleById(id), b.no
         state().swap = { oldId = oldId, newId = id, no = b.no, name = b.entry.name, lat = spot.lat, lon = spot.lon, check = 0 }
         world.toast(texts.t('dutySwapWalk', { no = b.no, name = b.entry.name }), 8)
         return
@@ -393,7 +394,7 @@ function M.swap(sh, nxt)
   if not ok then return end
   local okId, id = pcall(function() return veh:getID() end)
   if okId then sh.vehId = id end
-  sh.veh = veh
+  sh.veh, sh.busNo = veh, b.no
   world.toast(texts.t('dutySwap', { no = b.no, name = b.entry.name }), 8)
 end
 
