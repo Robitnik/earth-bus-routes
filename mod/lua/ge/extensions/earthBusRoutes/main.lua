@@ -7,7 +7,7 @@
 
 local M = {}
 local TAG = 'earthBusRoutes'
-M.VERSION = '0.13.2'
+M.VERSION = '0.14.0'
 -- Features of beamngEarth_api this mod needs (docs/ADDONS.md "Modding API v1").
 M.NEEDS = { 'pose', 'place', 'teleport', 'gpsRoute', 'events', 'options' }
 M.PREFETCH_MOVE_M = 250
@@ -38,6 +38,7 @@ local careersvc = require('earthBusRoutes/careersvc')       -- the profile, rank
 local busnetrun = require('earthBusRoutes/busnetrun')       -- the virtual bus network: moving dots on the map, a live station board (plan 007 T1)
 local voice = require('earthBusRoutes/voice')               -- the stop announcer's voice (informer.lua says when, this says it)
 local informer = require('earthBusRoutes/informer')
+local dutyrun = require('earthBusRoutes/dutyrun')           -- duties: several lines and buses out of one station (plan 010)
 local fleetrun = require('earthBusRoutes/fleetrun')         -- the physical AI buses that take trips of the net over (plan 007 T4/T5)
 
 local S = {
@@ -192,6 +193,7 @@ local function buildModel()
   if S.result then model.result = S.result end
   model.stats = S.stats
   model.shift = shiftrun.model()
+  model.duty = dutyrun.model()
   model.career = { on = careerOn() }
   if S.profileOpen and careerOn() then model.profile = careersvc.model() end
   model.find = M.findModel()
@@ -1350,6 +1352,14 @@ end
 -- ---- starting a trip -----------------------------------------------------------------------------------------------
 
 -- `full`: the whole line even when the player chose an end stop (shifts drive whole lines)
+-- The options of a trip, from the add-on's settings
+local function tripOpts()
+  return { density = S.opts.density or 'normal', difficulty = S.opts.difficulty or 'normal', timeScale = S.opts.timeScale or 1,
+    weather = world.weather(),
+    -- the dispatcher's events, tickets sold by the driver and transfers: on unless the player turned them off
+    events = S.opts.events ~= 'off', tickets = S.opts.tickets ~= 'off', transfers = S.opts.transfers ~= 'off', rules = S.opts.rules ~= 'off' }
+end
+
 local function buildPlan(full)
   readOptions()
   local route = currentRoute()
@@ -1368,11 +1378,7 @@ local function buildPlan(full)
   local clock = entry and schedule.scheduled(entry.trip, idx) or sec
   return {
     route = full and route or menu.partialRoute(route, endIndexFor(route, idx)), trips = c.trips, entry = entry, startIndex = idx, day = c.day, clock = clock, ctx = c.ctx,
-    opts = { density = S.opts.density or 'normal', difficulty = S.opts.difficulty or 'normal', timeScale = S.opts.timeScale or 1,
-      weather = world.weather(),
-      -- the dispatcher's events, tickets sold by the driver and transfers: on unless the player turned them off
-      events = S.opts.events ~= 'off', tickets = S.opts.tickets ~= 'off', transfers = S.opts.transfers ~= 'off', rules = S.opts.rules ~= 'off' },
-    vehicle = { bus = veh.bus }, vehicleName = veh.name,
+    opts = tripOpts(), vehicle = { bus = veh.bus }, vehicleName = veh.name,
   }
 end
 
@@ -1707,6 +1713,12 @@ end
 -- The rank and what it opens: { id, index, hours, avgLetter, next, hoursNeed, gradeNeed, progress, unlocks = { lines, shiftHours, depot, night, heavyEvents } }
 function M.careerRank() return careersvc.rank() end
 
+-- What the running trip is (the tests drive it): { route, idx, phase } or nil
+function M.tripState()
+  local t = S.trip
+  return t and { route = t.route, idx = t.idx, phase = t.phase, startIndex = t.startIndex } or nil
+end
+
 function M.uiCancelTrip()
   if not S.trip then return end
   if shiftrun.onCancel() then return end                       -- cancelling a trip of a shift ends the shift
@@ -1902,6 +1914,7 @@ function M.onUpdate(dtReal, dtSim)
   end
   if S.armed and not S.trip and not S.starting then armedFrame(dtReal or 0) end
   shiftrun.frame(dtReal or 0, dtSim or 0)
+  dutyrun.frame()
   busnetrun.frame(dtReal or 0)
   voice.frame(dtReal or 0)
   fleetrun.frame(dtReal or 0)
@@ -2000,6 +2013,10 @@ end
 busnetrun.attach(M, S, { publish = publish })
 fleetrun.attach(M, S, { publish = publish })
 shiftrun.attach(M, S, { publish = publish, loadRoute = loadRoute, beginTrip = beginTrip, buildPlan = buildPlan, currentTrips = currentTrips,
-  goPlay = goPlay, endClockAndGps = endClockAndGps })
+  goPlay = goPlay, endClockAndGps = endClockAndGps, dutySwap = function(sh, nxt) dutyrun.swap(sh, nxt) end,
+  dutyEnd = function(sh) dutyrun.onShiftEnd(sh) end })
+dutyrun.attach(M, S, { publish = publish, loadRoute = loadRoute, currentTrips = currentTrips, beginTrip = beginTrip, goPlay = goPlay,
+  stationsAround = stationsAround, mainStation = mainStation, tripOpts = tripOpts,
+  shiftStartDuty = function(plan, d, go) shiftrun.startDuty(plan, d, go) end })
 
 return M

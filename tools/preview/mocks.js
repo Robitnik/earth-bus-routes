@@ -306,3 +306,31 @@ Object.assign(MENU_STATES, {
   linesboard: { ...common2, screen: "lines", stations, ...sel, board, buses, busNet: { lines: 6, loading: false, buses: buses.length } },
   linesboardwait: { ...common2, screen: "lines", stations, ...sel, board: { name: "Police n.Met.,aut.st.", rows: [], lines: 0, loading: true }, busNet: { lines: 0, loading: true, buses: 0 } },
 })
+
+// ---- duties (plan 010) ----
+const dutyForm = { minutes: 480, gearbox: "manual", swaps: 2, priority: "known", startMode: "at", startSec: 5 * 3600 + 30 * 60, startLabel: "05:30" }
+const dutyBase = { form: dutyForm, durations: [120, 240, 360, 480], swapChoices: [0, 1, 2, 3, 4], priorities: ["any", "known", "new"],
+  hub: { name: "Náchod, aut. st.", dist: 640 }, buses: { total: 5, all: 9, counts: { mini: 1, city: 1, regional: 3 } } }
+const sor = { no: 23, name: "SOR CN(G) 12 CN 12 CDS Náchod (6M)", class: "regional", gearbox: "manual", own: true }
+const karosa = { no: 7, name: "Karosa C735 Base", class: "regional", gearbox: "manual", own: true }
+const sprinter = { no: 41, name: "Mercedes-Benz Sprinter CDS Náchod", class: "mini", gearbox: "manual", own: true }
+const dutySheet = { place: "Náchod, aut. st.", from: "05:30", to: "13:30", minutes: 480, trips: 7, buses: 3, gearbox: "manual", rows: [
+  { kind: "report", at: "05:30", bus: sor, place: "Náchod, aut. st." },
+  { kind: "trip", no: 1, at: "05:52", arrive: "06:31", ref: "363", colour: BC["363"], from: "Náchod, aut. st.", to: "Hronov, nám.", stops: 14, total: 14, peak: false, known: true, bus: 23 },
+  { kind: "trip", no: 2, at: "06:40", arrive: "07:22", ref: "363", colour: BC["363"], from: "Hronov, nám.", to: "Náchod, aut. st.", stops: 14, total: 14, peak: true, known: true, bus: 23 },
+  { kind: "trip", no: 3, at: "07:35", arrive: "08:02", ref: "360", colour: BC["360"], from: "Náchod, aut. st.", to: "Nové Město n.Met., nám.", stops: 8, total: 15, short: true, peak: true, bus: 23 },
+  { kind: "trip", no: 4, at: "08:20", arrive: "08:49", ref: "360", colour: BC["360"], from: "Nové Město n.Met., nám.", to: "Náchod, aut. st.", stops: 8, total: 15, peak: true, bus: 23 },
+  { kind: "swap", at: "08:49", bus: sprinter, old: 23, place: "Náchod, aut. st." },
+  { kind: "trip", no: 5, at: "09:10", arrive: "09:41", ref: "305", colour: BC["305"], from: "Náchod, aut. st.", to: "Police n.Met., aut. st.", stops: 9, total: 9, bus: 41 },
+  { kind: "break", at: "09:46", minutes: 30 },
+  { kind: "trip", no: 6, at: "10:25", arrive: "10:58", ref: "305", colour: BC["305"], from: "Police n.Met., aut. st.", to: "Náchod, aut. st.", stops: 9, total: 9, bus: 41 },
+  { kind: "swap", at: "10:58", bus: karosa, old: 41, place: "Náchod, aut. st." },
+  { kind: "trip", no: 7, at: "11:40", arrive: "13:02", ref: "375", colour: BC["375"], from: "Náchod, aut. st.", to: "Broumov, aut. nádraží", stops: 22, total: 22, known: false, bus: 7 },
+  { kind: "run", at: "13:02", place: "Náchod, aut. st." },
+  { kind: "end", at: "13:30", place: "Náchod, aut. st." },
+] }
+Object.assign(MENU_STATES, {
+  duty: { ...common2, screen: "duty", stations, duty: dutyBase },
+  dutysheet: { ...common2, screen: "duty", stations, duty: { ...dutyBase, sheet: dutySheet } },
+  dutyerr: { ...common2, screen: "duty", stations, duty: { ...dutyBase, form: { ...dutyForm, startMode: "now" }, err: "notrips" } },
+})

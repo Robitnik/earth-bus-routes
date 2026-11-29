@@ -11,6 +11,7 @@ local geo = require('earthBusRoutes/geomath')
 local datasvc = require('earthBusRoutes/datasvc')
 local world = require('earthBusRoutes/world')
 local texts = require('earthBusRoutes/texts')
+local menu = require('earthBusRoutes/menu')
 local M = {}
 local TAG = 'earthBusRoutes'
 
@@ -70,6 +71,7 @@ function M.model()
     hasDepot = datasvc.has('depot') == true, active = sh ~= nil, result = S.shiftResult }
   if sh then
     m.source, m.trips, m.number, m.depot = sh.source, #sh.trips, sh.begun, sh.depot and sh.depot.kind or nil
+    if sh.duty then m.dutyTrips = #sh.duty.trips end
     m.state = sh.run and 'run' or sh.layover and 'layover' or S.trip and 'trip' or 'starting'
     m.layover, m.run = layoverModel(sh), runModel(sh)
     m.endsLabel = clockLabel(sh.endClock)
@@ -233,6 +235,20 @@ local function launch(plan, sp, depot)
   end
 end
 
+-- A duty (plan 010, dutyrun.lua) begins: its first trip is `plan` (already standing in the duty's bus, or taken to it by `go`), the
+-- rest of its sheet is the shift's chain. `d` = the duty (duty.build).
+function M.startDuty(plan, d, go)
+  local veh = world.vehicleInfo()
+  local sh = shift.new({ source = 'duty', startClock = d.startClock, duration = d.minutes, endClock = d.endClock,
+    chain = require('earthBusRoutes/duty').chain(d), startIndex = plan.startIndex, vehId = veh and veh.id })
+  sh.base = { day = plan.day, ctx = plan.ctx, opts = plan.opts, vehicle = plan.vehicle, vehicleName = plan.vehicleName }
+  sh.beganAt = S.markerClock or 0
+  sh.duty = d
+  S.shift, S.shiftResult = sh, nil
+  pcall(main.careerSetShift, true)
+  go()
+end
+
 -- "Start a shift": the chosen departure of the open route card begins it; minutes = 60 | 120 | 240 of game time
 function M.uiStartShift(minutes, withDepot)
   if not enabled() then S.err = 'shift_off' H.publish() return end
@@ -263,17 +279,20 @@ end
 
 -- ---- between the trips -------------------------------------------------------------------------------------------------------
 
-local function stopsOf(route, n)
+local function stopsOf(route, n, from, to)
   local out = {}
-  for i = 1, math.min(#route.stops, n or 8) do out[i] = route.stops[i] end
+  from = from or 1
+  for i = from, math.min(to or #route.stops, from + (n or 8) - 1) do out[#out + 1] = route.stops[i] end
   return out
 end
 
--- The next trip's route is here: the bus's sign shows it and the GPS leads to its first stop
+-- The next trip's route is here: the bus's sign shows it and the GPS leads to its first stop (a duty's trip may begin and end
+-- anywhere along its line)
 local function routeReady(sh, L, route)
   L.route = route
-  world.busDisplay(sh.veh, route, stopsOf(route, 8))
-  local first = route.stops[1]
+  local from, to = L.desc.startIndex or 1, L.desc.endIndex
+  world.busDisplay(sh.veh, route, stopsOf(route, 8, from, to))
+  local first = route.stops[from]
   if first then world.gpsRoute({ { lat = first.lat, lon = first.lon, name = first.name } }) end
   H.publish()
   M.sendHud()
@@ -287,7 +306,12 @@ local function startLayover(sh, t, nxt)
     L.clock0, L.clock, L.wound = wind, wind, true
     world.clockSet(wind)
   end
-  if nxt.kind == 'gtfs' then
+  -- a duty changes the bus here (only ever at its hub): the next bus is given before the next trip's sign is set
+  if nxt.swapBefore and H.dutySwap then
+    local ok, err = pcall(H.dutySwap, sh, nxt)
+    if not ok then log('W', TAG, 'duty: the bus change failed, the duty goes on in this bus: ' .. tostring(err)) end
+  end
+  if nxt.kind == 'gtfs' or nxt.kind == 'duty' then
     H.loadRoute(nxt.routeId, function(route, why)
       if S.shift ~= sh or sh.layover ~= L then return end
       if not route then
@@ -313,14 +337,22 @@ local function beginNext(sh, L)
   local route = L.route
   local day = sh.base.day
   local trips = H.currentTrips(route).trips
+  local startIndex = desc.startIndex or 1
+  if desc.kind == 'duty' and desc.endIndex and desc.endIndex < #route.stops then route = menu.partialRoute(route, desc.endIndex) end
   local entry = shift.entryFor(desc, route, trips)
   local veh = world.vehicleInfo()
   local opts = {}
   for k, v in pairs(sh.base.opts or {}) do opts[k] = v end
   opts.weather = world.weather()
   local late = math.max(0, math.floor(L.clock - desc.planned))
-  local plan = { route = route, trips = trips, entry = entry, startIndex = 1, day = day, clock = L.clock, ctx = sh.base.ctx, opts = opts,
-    vehicle = { bus = veh and veh.bus ~= false }, vehicleName = veh and veh.name or sh.base.vehicleName }
+  local vehicle, vehicleName = { bus = veh and veh.bus ~= false }, veh and veh.name or sh.base.vehicleName
+  local given = sh.duty and desc.bus and sh.duty.buses[desc.bus]
+  if given then                              -- a duty's bus: its class says how many it carries
+    vehicle = { bus = true, seats = given.entry.seats, standing = given.entry.capacity - given.entry.seats }
+    vehicleName = given.entry.name
+  end
+  local plan = { route = route, trips = trips, entry = entry, startIndex = startIndex, day = day, clock = L.clock, ctx = sh.base.ctx, opts = opts,
+    vehicle = vehicle, vehicleName = vehicleName }
   sh.layover, sh.nextLate = nil, late          -- (the HUD sent as the trip begins already knows how late it begins)
   H.beginTrip(plan)
   if S.trip then S.trip.shiftLate = late end
@@ -348,6 +380,7 @@ function M.finish(now)
   local sh = S.shift
   if not sh then return end
   shift.finish(sh, now)
+  if H.dutyEnd then pcall(H.dutyEnd, sh) end
   local res = shift.result(sh)
   sh.layover, sh.run = nil, nil
   pcall(main.careerSetShift, false)
@@ -500,6 +533,7 @@ function M.attach(mainModule, state, host)
   mainModule.uiStartShift = guard('start', M.uiStartShift, nil)
   mainModule.uiShiftEnd = M.uiShiftEnd
   mainModule.uiShiftClose = M.uiShiftClose
+  M.startDuty = guard('startDuty', M.startDuty, nil)
   -- the hooks main.lua calls
   M.onTripFinished = guard('onTripFinished', M.onTripFinished, false)
   M.frame = guard('frame', M.frame, nil)

@@ -473,6 +473,56 @@ function M.busDisplay(veh, route, stopsAhead)
   end)
 end
 
+-- ---- the buses of a duty (plan 010) ------------------------------------------------------------------------------------------
+
+-- Every vehicle configuration the game knows, as plain tables for fleetcat.build: { model, config, name, transmission, bodyStyle,
+-- commercialClass, type, source, country, bb, auxiliary }. The game reads every model's info files for it (as its vehicle
+-- selector does): asked once when the duty page opens, never in a trip.
+function M.busConfigs()
+  local cv = rawget(_G, 'core_vehicles')
+  if not (cv and cv.getConfigList) then return {} end
+  local ok, list = pcall(cv.getConfigList, true)
+  if not ok or type(list) ~= 'table' then return {} end
+  local models, out = {}, {}
+  for _, c in ipairs(list.configs or {}) do
+    if type(c) == 'table' and c.model_key and c.key then
+      local m = models[c.model_key]
+      if m == nil then
+        local okM, md = pcall(cv.getModel, c.model_key)
+        m = okM and type(md) == 'table' and md.model or false
+        models[c.model_key] = m
+      end
+      -- a field of the configuration, else the one value the model's aggregates have, else the model's own
+      local function field(k)
+        local v = c[k]
+        if v == nil and type(c.aggregates) == 'table' and type(c.aggregates[k]) == 'table' then
+          local first = next(c.aggregates[k])
+          if first ~= nil and next(c.aggregates[k], first) == nil then v = first end
+        end
+        if v == nil and m then v = m[k] end
+        return v
+      end
+      out[#out + 1] = { model = c.model_key, config = c.key, name = c.Name or c.Configuration or c.key,
+        transmission = field('Transmission'), bodyStyle = field('Body Style'), commercialClass = field('Commercial Class'),
+        type = field('Type'), source = c.Source, country = field('Country'), bb = c.BoundingBox or (m and m.BoundingBox) or nil,
+        auxiliary = c.isAuxiliary == true }
+    end
+  end
+  return out
+end
+
+-- The player's vehicle becomes the bus `model` / `config` where it stands (the game's own "replace vehicle": the car the player
+-- came in is gone, as the player asked, 2026-11-29). Returns the new vehicle, or nil and why.
+function M.replaceBus(model, config)
+  local cv = rawget(_G, 'core_vehicles')
+  if not (cv and cv.replaceVehicle) then return nil, 'the game cannot replace vehicles here' end
+  local ok, err = pcall(cv.replaceVehicle, model, { config = config })
+  if not ok then return nil, tostring(err) end
+  local veh = M.vehicle()
+  if not veh then return nil, 'no vehicle after the replacement' end
+  return veh
+end
+
 -- Put the vehicle where it stands but turned to a true heading (degrees clockwise from north)
 function M.faceHeading(veh, wantHeading)
   local a = api()

@@ -6,6 +6,9 @@
 --   'gtfs'      the real timetable: the data service chained real departures at the termini (/v1/shift) -> plan.chain
 --   'generated' the same line there and back, departures from schedule.generate -> plan.legs[1] (the way out) and plan.legs[2]
 --               (the way back), each { route, trips }
+--   'duty'      a duty's sheet (plan 010, duty.lua): the trips of several lines, each from its own stop to its own end, chained in
+--               advance -> plan.chain = duty.chain(d) ({ id, start, startIndex, endIndex, entryTrip, bus, swapBefore, ... });
+--               a late trip is never dropped (the next one leaves from where it ends), it begins late
 local M = {}
 
 M.DURATIONS = { 60, 120, 240 }     -- minutes of game time a shift lasts (no trip begins after that; the last one is finished)
@@ -27,14 +30,16 @@ M.clampDuration = clampDuration
 -- plan = { source, startClock (planned time the first trip is at its first stop), duration (min), chain | legs, startIndex,
 --          depot (the depot or station the shift starts from, or nil), vehId }
 function M.new(plan)
+  local duty = plan.source == 'duty'
   local s = {
-    source = plan.source or 'generated', startClock = plan.startClock, duration = clampDuration(plan.duration),
+    source = plan.source or 'generated', startClock = plan.startClock,
+    duration = duty and (tonumber(plan.duration) or 240) or clampDuration(plan.duration),
     chain = plan.chain, legs = plan.legs, dir = 1, cursor = 2,             -- chain[1] is the trip the player starts with
     trips = {}, begun = 1, skipped = 0, state = 'running',                 -- 'running' | 'done'
     startIndex = plan.startIndex or 1, depot = plan.depot, vehId = plan.vehId,
     pending = nil, arrivedAt = nil, endedAt = nil,
   }
-  s.endClock = s.startClock + s.duration * 60
+  s.endClock = plan.endClock or (s.startClock + s.duration * 60)
   return s
 end
 
@@ -56,6 +61,15 @@ end
 function M.nextTrip(s, arrivedAt)
   if s.state == 'done' then return nil, 'time' end
   local earliest = arrivedAt + M.MIN_TURN_S
+  if s.source == 'duty' then
+    local it = s.chain and s.chain[s.cursor]
+    if not it then return nil, 'time' end
+    local start = math.max(it.start, earliest)
+    return { kind = 'duty', index = s.cursor, routeId = it.id, ref = it.ref, from = it.from, to = it.to, head = it.head,
+      planned = it.start, start = start, late = start - it.start, layover = start - arrivedAt, skipped = 0, dir = 1,
+      startIndex = it.startIndex or 1, endIndex = it.endIndex, entryTrip = it.entryTrip, bus = it.bus, swapBefore = it.swapBefore,
+      breakBefore = it.breakBefore, no = it.no }
+  end
   if s.source == 'gtfs' then
     local skipped = 0
     for idx = s.cursor, #(s.chain or {}) do
@@ -103,7 +117,7 @@ function M.depart(s, now)
   if not nxt then return nil end
   s.pending = nil
   s.skipped = s.skipped + (nxt.skipped or 0)
-  if nxt.kind == 'gtfs' then s.cursor = nxt.index + 1 else s.dir = nxt.dir end
+  if nxt.kind == 'gtfs' or nxt.kind == 'duty' then s.cursor = nxt.index + 1 else s.dir = nxt.dir end
   s.begun = s.begun + 1
   nxt.began = now
   return nxt
@@ -185,7 +199,7 @@ end
 -- The entry (the chosen scheduled trip, as trip.lua takes it) of a chained trip, for a loaded route and its timetable of the day:
 -- the timetable's own trip with that departure when there is one, else one made of the route's times.
 function M.entryFor(desc, route, trips)
-  if desc.kind == 'generated' then return { trip = desc.entryTrip, at = desc.planned } end
+  if desc.kind == 'generated' or desc.kind == 'duty' then return { trip = desc.entryTrip, at = desc.planned } end
   for _, tr in ipairs(trips or {}) do
     if tr.start == desc.planned then return { trip = tr, at = desc.planned + (tr.dep[1] or 0) } end
   end

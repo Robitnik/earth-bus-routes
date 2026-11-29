@@ -260,6 +260,7 @@ local function setup(o)
   package.loaded['earthBusRoutes/datasvc'] = ds
   package.loaded['earthBusRoutes/world'] = world
   package.loaded['earthBusRoutes/shiftrun'] = nil
+  package.loaded['earthBusRoutes/dutyrun'] = nil
   _G.jsonReadFile = function() error('no file') end
   _G.jsonWriteFile = function() return true end
   _G.guihooks = { trigger = function(name, data) if name == 'EarthBusRoutesHud' then env.hud[#env.hud + 1] = data end end }
@@ -274,6 +275,8 @@ local function cleanup()
   package.loaded['earthBusRoutes/datasvc'] = nil
   package.loaded['earthBusRoutes/world'] = nil
   package.loaded['earthBusRoutes/shiftrun'] = nil
+  package.loaded['earthBusRoutes/dutyrun'] = nil
+  pcall(function() require('earthBusRoutes/careersvc').reset() end)      -- (the profile a test's shift paid into)
   _G.jsonReadFile, _G.jsonWriteFile = nil, nil
 end
 
@@ -586,6 +589,94 @@ function T.the_screens_of_the_bus_get_the_stops_again_after_a_reset_and_now_and_
   n = #env.displays
   for _ = 1, 25 do m.onUpdate(0.5, 0.5) end
   assert(#env.displays > n, 'sent again now and then')
+  cleanup()
+end
+
+-- ---- duties (plan 010) ---------------------------------------------------------------------------------------------------------
+
+local function dutyWorld(env)
+  local w = package.loaded['earthBusRoutes/world']
+  env.replaced = {}
+  w.busConfigs = function()
+    return {
+      { model = 'citybus', config = 'city', name = 'City Bus', bodyStyle = 'Bus', transmission = 'Automatic', source = 'BeamNG - Official' },
+      { model = 'sor_cn12', config = 'diesel_cds_6m', name = 'SOR CN 12 (6M)', bodyStyle = 'Bus', source = 'sor', country = 'Czech Republic' },
+      { model = 'cds_sprinter_yura', config = 'base', name = 'Sprinter', bodyStyle = 'Bus', transmission = '6-speed manual', source = 'mine' },
+    }
+  end
+  w.replaceBus = function(model, config)
+    env.replaced[#env.replaced + 1] = model .. '/' .. config
+    return w.vehicle()
+  end
+end
+
+-- the running trip of a duty, driven stop by stop to its end (the bus put on each stop, standing until the doors are done)
+local function driveDutyTrip(m, env)
+  for _ = 1, 200 do
+    local ts = m.tripState()
+    if not ts then return true end
+    local stop = ts.route.stops[ts.idx]
+    env.pose.lat, env.pose.lon, env.pose.speed = stop.lat, stop.lon, 0
+    for _ = 1, 600 do
+      m.onUpdate(0.5, 0.5)
+      local now = m.tripState()
+      if not now or now.idx ~= ts.idx then break end
+      local h = env.hud[#env.hud]
+      if h and h.phase == 'atStop' and h.atStop and h.atStop.alightLeft <= 0 and h.atStop.boardLeft <= 0 and not h.atStop.doorsHint
+        and ts.idx < #ts.route.stops then break end
+    end
+    local now = m.tripState()
+    if now and now.idx == ts.idx then env.pose.speed = 6 m.onUpdate(0.5, 0.5) end
+  end
+  return m.tripState() == nil
+end
+
+function T.a_duty_is_made_on_its_page_given_a_bus_and_run_trip_after_trip()
+  local m, env, r = setup()
+  dutyWorld(env)
+  env.pose.lat, env.pose.lon = r.stops[1].lat, r.stops[1].lon
+  m.uiOpen()
+  m.uiDutyOpen()
+  local md = m.model()
+  assert(md.screen == 'duty' and md.duty and md.duty.hub, 'the duty page with its station: ' .. tostring(md.duty and md.duty.err))
+  assert(md.duty.buses.all == 3, 'the catalogue: ' .. tostring(md.duty.buses.all))
+  m.uiDutySet('minutes', 480)
+  m.uiDutySet('swaps', 1)
+  m.uiDutyBuild()
+  md = m.model()
+  assert(md.duty.sheet, 'a sheet: ' .. tostring(md.duty.err))
+  local sheet = md.duty.sheet
+  assert(sheet.rows[1].kind == 'report' and sheet.trips >= 2, 'trips ' .. tostring(sheet.trips))
+  -- another sheet with the same choices may differ, but is a sheet
+  m.uiDutyBuild(true)
+  sheet = m.model().duty.sheet
+  assert(sheet)
+  local nTrips = sheet.trips
+  assert(sheet.buses == 2, 'a change asked for and the hub passed: ' .. sheet.buses .. ' buses, ' .. nTrips .. ' trips')
+  -- the start: the bus is given where the first trip begins, the trip begins a moment later
+  env.pose.lat, env.pose.lon = r.stops[1].lat, r.stops[1].lon
+  m.uiDutyStart()
+  assert(#env.replaced == 1, 'the bus was given')
+  for _ = 1, 6 do m.onUpdate(0.5, 0.5) end
+  md = m.model()
+  assert(md.tripActive and md.shift.active and md.shift.source == 'duty' and md.shift.dutyTrips == nTrips, 'the duty runs')
+  -- trip after trip, the layovers in between
+  local done = 0
+  for _ = 1, nTrips do
+    if not m.model().shift or not m.model().shift.active then break end
+    assert(driveDutyTrip(m, env), 'a trip of the duty ends')
+    done = done + 1
+    if done < nTrips then
+      assert(waitFor(m, function() return m.model().tripActive or not (m.model().shift and m.model().shift.active) end, 6000),
+        'the next trip of the duty begins')
+    end
+  end
+  md = m.model()
+  assert(done == nTrips, done .. ' of ' .. nTrips)
+  local buses = sheet.buses
+  assert(#env.replaced == buses, 'buses given ' .. #env.replaced .. ', on the sheet ' .. buses)
+  assert(not md.tripActive and md.screen == 'shiftResult' and md.shift.result and md.shift.result.count == nTrips and md.shift.result.source == 'duty',
+    'the summary: ' .. tostring(md.screen))
   cleanup()
 end
 

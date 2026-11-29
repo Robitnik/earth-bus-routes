@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+
+- **Duty: a day's work from a bus station** (plan 010, `docs/new/010_duty-mode_2026-11-29.md`). The Stops tab has a "Duty" button: choose when it starts (now, or any quarter of an hour from 04:00 to 23:00), how long it lasts (2, 4, 6 or 8 h), the gearbox (any, manual, automatic), how many times you get another bus (0-4) and which lines come first (any, the ones you have driven, the ones you have not). The depot gives you a sheet: the report time and your bus, then the trips one by one (the line, from where to where, the whole line or a part of it, how many stops, when you arrive), the bus changes, a break, the end. "Another sheet" makes a different one with the same choices; "Begin the duty" starts it.
+- **The trips of a duty** are those of the lines that call at the station, in the real timetable where there is one and the generated one elsewhere. After each trip the next leaves from where it ended, 5-40 minutes later (up to two hours at a quiet regional terminus): the same line back more often, another line of that terminus sometimes. Near the end of the duty a trip that brings you back to the station is preferred. In the peaks of a generated timetable about one trip in four is a reinforcement that turns at a station half way. A duty longer than 4.5 h has a 30 min break (the clock moves on).
+- **The bus fits the line and the hour.** The add-on reads every bus installed in the game (the stock ones and your mods) and sorts them into minibus, midibus, city bus, articulated, suburban and coach by length and name, with their gearbox. A line gets the class its depot would send (by the kind of the line and the size of the town: a minibus in a village, a city bus in a town), a class bigger in the peaks of a weekday (06-09, 15-18) and a class smaller late in the evening and at night, and never one too small for the people the trip is expected to carry. Within a class the bus is drawn at random, your own mods three times as often as the game's buses and the buses of the country twice as often.
+- **Bus changes happen only at the station**, where the class changes most first; if you asked for more changes than the classes need, the rest are spread over the passes of the station (another bus of the same class).
+- **For now the bus is given where the first trip begins:** your vehicle becomes the bus of the duty (as the game's own "replace vehicle"), and at a change the bus you stand in becomes the next one. Walking 50-100 m to a bus parked at the station comes in a later version (plan 010, stage C). Not tried in the game yet.
+- Includes the fixes of 0.13.2 (not released on its own).
+
 ## 0.13.2
 
 Fixes of what was seen in the game on 0.13.1:

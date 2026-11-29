@@ -173,7 +173,7 @@ end
 
 -- The sheet. o = { hub = {name, lat, lon}, pool = { { route, trips (the day's timetable), key (ref|network) } }, startClock,
 -- day, minutes, gearbox ('manual' | 'auto' | 'any'), swaps (0..4), priority ('any' | 'known' | 'new'), known = { key = true },
--- catalog (fleetcat.build), cc, density }.
+-- catalog (fleetcat.build), cc, density, variant ("another sheet": the same choices, other trips) }.
 -- Returns duty = { hub, startClock, endClock, reportClock, minutes, trips = { item }, buses = { bus }, breakAt, runHome, seed } or nil,
 -- why ('nolines' | 'notrips' | 'nobus').
 -- item = { no, routeId, route, ref, colour, from, to, head, start (departure from startIndex), arrive, startIndex, endIndex, total,
@@ -185,7 +185,7 @@ function M.build(o)
   local start = tonumber(o.startClock) or 0
   local endClock = start + minutes * 60
   local seed = demand.hashSeed(o.hub.name or '', math.floor(start / 60), o.day or 1, minutes, o.gearbox or 'any', o.swaps or 0,
-    o.priority or 'any')
+    o.priority or 'any', o.variant or 0)
   local rand = demand.rng(seed)
   local known = o.known or {}
   local priority = o.priority or 'any'
