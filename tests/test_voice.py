@@ -88,7 +88,15 @@ class Phrases(unittest.TestCase):
         self.assertEqual(d.announcement("de", "at", "Mitte", request=True), "Mitte.")        # no request form: the plain one
 
     def test_short_forms_of_names_are_read_in_full(self):
-        self.assertEqual(d.speakable("Police n.Met.,aut.st.", "cs"), "Police nad Metují, autobusové stanoviště")
+        self.assertEqual(d.speakable("Police n.Met.,aut.st.", "cs"), "Police nad Metují, autobusová stanice")
+        # 2026-11-29: "stanoviště instead of stanice"; and the forms that read wrong or not at all
+        self.assertEqual(d.speakable("Broumov,,žel.st.", "cs"), "Broumov, železniční stanice")
+        self.assertEqual(d.speakable("Hradec Králové,,hl.nádr.", "cs"), "Hradec Králové, hlavní nádraží")
+        self.assertEqual(d.speakable("Pardubice,,hl.n.", "cs"), "Pardubice, hlavní nádraží")
+        self.assertEqual(d.speakable("Broumov,,aut.nádr.", "cs"), "Broumov, autobusové nádraží")
+        self.assertEqual(d.speakable("Praha,ÚAN Florenc", "cs"), "Praha, ústřední autobusové nádraží Florenc")
+        self.assertEqual(d.speakable("Meziměstí,,žst.", "cs"), "Meziměstí, železniční stanice")
+        self.assertEqual(d.speakable("Hlavňov,,Hlinky", "cs"), "Hlavňov, Hlinky")
         self.assertEqual(d.speakable("Náchod,nám.", "cs"), "Náchod, náměstí")
         self.assertEqual(d.speakable("вул. Січових Стрільців", "uk"), "вулиця Січових Стрільців")
         self.assertEqual(d.speakable("Hauptstr.", "de"), "Hauptstraße")
