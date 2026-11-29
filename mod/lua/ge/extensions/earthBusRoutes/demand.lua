@@ -186,13 +186,20 @@ M.weatherFactor = weatherFactor
 
 -- People waiting when the bus arrives at stop `i`. `sinceSec` = time since the previous bus left (the headway, or
 -- longer when the player is late). hour = clock hour at the arrival.
-function M.waiting(route, w, central, i, hour, weekend, sinceSec, opts)
+-- How many people wait on average (the mean of M.waiting): a duty sizes its buses by it (plan 010)
+function M.expected(route, w, central, i, hour, weekend, sinceSec, opts)
   opts = opts or {}
+  if i >= #route.stops then return 0 end
   local dens = M.DENSITY[opts.density or 'normal'] or 1
   local tilt = M.tilt(hour, weekend)
   local daily = (w.daily and w.daily[i]) or (w[i] * 20)
   local board = daily * (1 + 0.5 * tilt * (1 - 2 * central[i]))
-  local lambda = dens * board * M.windowShare(hour, weekend, sinceSec / 60) * weatherFactor(opts.weather)
+  return dens * board * M.windowShare(hour, weekend, sinceSec / 60) * weatherFactor(opts.weather)
+end
+
+function M.waiting(route, w, central, i, hour, weekend, sinceSec, opts)
+  opts = opts or {}
+  local lambda = M.expected(route, w, central, i, hour, weekend, sinceSec, opts)
   local rand = M.rng(M.hashSeed(route.id or route.ref, opts.tripId or 0, i, opts.day or 0))
   -- the last stop has nobody to carry anywhere
   if i >= #route.stops then return 0 end
@@ -200,6 +207,23 @@ function M.waiting(route, w, central, i, hour, weekend, sinceSec, opts)
 end
 
 -- Where a passenger boarding at stop i gets off: index j > i, gravity-weighted (heavier stops and nearer ones)
+-- The share of those boarding at stop i that get off at each later stop: { [j] = share } (sums to 1)
+function M.destinationShares(route, w, central, i, hour, weekend)
+  local n = #route.stops
+  if i >= n - 1 then return { [n] = 1 } end
+  local tilt = M.tilt(hour, weekend)
+  local total, f = 0, {}
+  for j = i + 1, n do
+    local alight = w[j] * (1 - 0.5 * tilt * (1 - 2 * central[j]))
+    local d = route.stops[j].along - route.stops[i].along
+    f[j] = alight / (1 + d / 3000)
+    if j == n then f[j] = f[j] * 1.5 end                         -- the terminus is a common destination
+    total = total + f[j]
+  end
+  for j = i + 1, n do f[j] = total > 0 and f[j] / total or 0 end
+  return f
+end
+
 function M.destination(route, w, central, i, hour, weekend, rand)
   local n = #route.stops
   if i >= n - 1 then return n end
