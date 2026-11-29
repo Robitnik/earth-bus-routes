@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.2
+
+Fixes of what was seen in the game on 0.13.1:
+
+- **A stop reached round a loop was counted as missed on the way out.** A stop on the road beside the main one, which the line reaches by going on and coming back, was "in the zone" as soon as the bus drove by on the main road (within 35 m in a straight line), and "passed" once it drove on. Now a bus that is near in a straight line but more than 60 m from the stop along the line's road is not at it (unless it is within 15 m of the stop itself).
+- **The bay of a stop is by the stop.** Where the stop's platform or pole stands more than 10 m from the line's road (a parallel road, a bay, a station), its bay is drawn beside it, 3 m from it towards the road and turned the way of the line, not on the line's road where the bus does not stop. The bus is at such a stop within 18 m of the middle of its bay too, and such a stop counts as passed only 300 m beyond it (room to get round to it), not 60 m.
+- **The route on the bus's screens no longer goes away before the terminus.** A reset of the bus (the player's recovery, or BeamNG.Earth's rescue off a bridge) cleared the route on some screens (the SOR's driver terminal), and the add-on sent it again only at the next stop: on the last leg nothing came before the terminus. The stops ahead are now sent again a second after a reset of the trip's bus and every 10 seconds. (The SOR CN12 port also keeps its route across a reset from its next build.)
+
 ## 0.13.1
 
 Fixes of what was seen in the game on 0.13.0:

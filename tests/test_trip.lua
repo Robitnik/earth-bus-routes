@@ -661,4 +661,74 @@ function T.a_jump_along_the_road_is_not_a_missed_stop()
   assert(t.idx == 2 and t.outcome[2] == nil, 'counted as ' .. tostring(t.outcome[2]))
 end
 
+-- ---- a stop off the route's line, a stop reached round a loop (2026-11-29, seen in the game) ------------------------------------
+
+-- A made-up line in metres east (x) and north (y) of 50 N 16 E: `ways` = { { {x, y}, ... } }, `stops` = { {x, y, name} }
+local function madeRoute(ways, stops)
+  local function ll(x, y) return { lat = 50 + y / 111195, lon = 16 + x / (111195 * math.cos(math.rad(50))) } end
+  local members, elems = {}, {}
+  for k, w in ipairs(ways) do
+    local g = {}
+    for _, p in ipairs(w) do g[#g + 1] = ll(p[1], p[2]) end
+    members[#members + 1] = { type = 'way', ref = 100 + k, role = '', geometry = g }
+  end
+  for k, st in ipairs(stops) do
+    local p = ll(st[1], st[2])
+    members[#members + 1] = { type = 'node', ref = 200 + k, role = 'platform', lat = p.lat, lon = p.lon }
+    elems[#elems + 1] = { type = 'node', id = 200 + k, lat = p.lat, lon = p.lon, tags = { name = st[3], highway = 'bus_stop' } }
+  end
+  table.insert(elems, 1, { type = 'relation', id = 99, members = members,
+    tags = { type = 'route', route = 'bus', ref = '99', name = 'Test', from = stops[1][3], to = stops[#stops][3], ['public_transport:version'] = '2' } })
+  return assert(osm.parseRoute({ elements = elems })), ll
+end
+
+-- the bus at x, y (m) for `n` frames of 0.1 s
+local function at(t, ll, x, y, speed, doors, n)
+  local p = ll(x, y)
+  for _ = 1, n or 1 do trip.update(t, 0.1, { lat = p.lat, lon = p.lon, speed = speed or 0, doorsOpen = doors, aLong = 0.4, aLat = 0.4 }) end
+end
+
+function T.a_stop_reached_round_a_loop_is_not_passed_on_the_way_out()
+  -- east along the main road, up and back west along the road beside it (25 m north), then north; stop B is on the road beside
+  local r = madeRoute({ { { 0, 0 }, { 600, 0 }, { 600, 25 }, { 0, 25 }, { 0, 200 } } },
+    { { 20, -6, 'A' }, { 300, 31, 'B' }, { 6, 150, 'C' } })
+  assert(r.stops[2].along > 900, 'B is on the way back: ' .. r.stops[2].along)
+  local t = newTrip(r)
+  local s = sim(t, r)
+  s:dwell(10)
+  t.onboard = { 2, 2 }
+  s:driveTo(600, 9)                                          -- past B, 31 m off, on the main road
+  assert(t.idx == 2 and t.outcome[2] == nil, 'counted as ' .. tostring(t.outcome[2]))
+  assert(not t.inZone, 'in the zone of B from the main road')
+  s:driveTo(r.stops[2].along, 9, true)
+  s:dwell(3)
+  assert(t.idx == 2 and t.phase == 'atStop' and t.outcome[2] == nil, 'at B: ' .. t.phase)
+end
+
+function T.a_stop_off_the_line_has_its_bay_by_its_object_and_room_to_get_there()
+  local markers = require('earthBusRoutes/markers')
+  -- the line keeps to the main road; the stop stands by a road 25 m beside it (on the right)
+  local r, ll = madeRoute({ { { 0, 0 }, { 1200, 0 } } }, { { 20, -6, 'A' }, { 500, -25, 'B' }, { 1100, -6, 'C' } })
+  local b = r.stops[2]
+  assert(b.off > markers.NEAR_LINE_M, b.off)
+  local z = assert(markers.zone(r, b.along, b))
+  local d = geo.dist(z.centre[1], z.centre[2], b.lat, b.lon)
+  assert(math.abs(d - markers.KERB_M) < 0.5, 'the bay is by the stop: ' .. d)
+  assert(math.abs(z.bearing - 90) < 2, 'turned the way of the line: ' .. z.bearing)
+  -- a stop by the line keeps its bay in the lane on the right
+  local za = markers.zone(r, r.stops[1].along, r.stops[1])
+  local _, offA = geo.along(r.path, r.cum, za.centre[1], za.centre[2])
+  assert(math.abs(offA - markers.LANE_OFFSET_M) < 0.5, offA)
+  -- the trip: past it along the main road and round to it is not a miss
+  local t = newTrip(r)
+  local s = sim(t, r)
+  s:dwell(10)
+  t.onboard = { 2 }
+  s:driveTo(b.along + 150, 9)
+  assert(t.idx == 2 and t.outcome[2] == nil, 'counted as ' .. tostring(t.outcome[2]))
+  at(t, ll, 560, -22, 5, false, 30)                         -- round the block, back along the road beside
+  at(t, ll, 500, -22, 0, false, 30)                         -- standing in the bay
+  assert(t.idx == 2 and t.phase == 'atStop', t.phase)
+end
+
 return T

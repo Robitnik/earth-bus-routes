@@ -11,6 +11,7 @@ local connections = require('earthBusRoutes/connections')
 local informer = require('earthBusRoutes/informer')
 local rules = require('earthBusRoutes/rules')
 local speedlimit = require('earthBusRoutes/speedlimit')
+local markers = require('earthBusRoutes/markers')
 local M = {}
 
 M.ZONE_M = 35            -- the bus is "at" a stop this near its platform ...
@@ -22,6 +23,10 @@ M.ALONG_AHEAD_M = 400    -- ... and this far ahead (the same road out and back: 
 M.START_NEAR_M = 120     -- a trip that begins this near its first stop begins standing there
 M.APPROACH_M = 200       -- the crowd of a stop is made when the bus gets this near
 M.PASSED_M = 60          -- farther than this after the zone without having stopped: the stop was passed
+M.ZONE_FAR_M = 25        -- this much farther along the road than the zone: not at the stop, however near in a straight line
+M.ZONE_BAY_M = 18        -- a stop off the line: this near the middle of its bay is at it
+M.ZONE_SURE_M = 15       -- this near the stop's object is at it, wherever the place along the road says the bus is
+M.OFF_LINE_PASS_M = 300  -- a stop off the line: passed once the line's road went on this far beyond it
 M.STOP_SPEED = 1.0       -- m/s: slower than this the bus stands
 M.GO_SPEED = 2.0         -- m/s: faster than this after standing it has left
 M.NO_DOORS_DWELL_S = 3   -- a vehicle without doors: standing this long counts as doors open
@@ -90,9 +95,29 @@ local function alongDelta(t, stop)
   if t.off ~= nil and t.off <= M.ZONE_OFF_M and stop.along then return math.abs(t.along - stop.along) end
 end
 
+-- a stop whose object (platform, pole) stands off the route's line: on a parallel road, in a bay, at a station
+local function offLine(stop) return (tonumber(stop.off) or 0) > markers.NEAR_LINE_M end
+
+-- the middle of a stop's bay, where the bus stands (markers.zone): kept on the stop
+local function bayOf(t, stop)
+  if stop.bayLat == nil then
+    local z = markers.zone(t.route, stop.along or 0, stop)
+    stop.bayLat, stop.bayLon = z and z.centre[1] or false, z and z.centre[2] or false
+  end
+  if stop.bayLat then return stop.bayLat, stop.bayLon end
+end
+
 local function inStopZone(t, stop)
-  if t.dist <= M.ZONE_M then return true end
+  if offLine(stop) then
+    -- the line's road only passes by (or the timetable's place of the stop is off the road): at the bay beside the object is there
+    local la, lo = bayOf(t, stop)
+    if la and t.busLat and geo.dist(t.busLat, t.busLon, la, lo) <= M.ZONE_BAY_M then return true end
+  end
+  if t.dist <= M.ZONE_SURE_M then return true end
   local d = alongDelta(t, stop)
+  -- near in a straight line but far along the road: another part of it (a loop round to a stop on the road beside), not the stop
+  if d ~= nil and d > M.ZONE_ALONG_M + M.ZONE_FAR_M then return false end
+  if t.dist <= M.ZONE_M then return true end
   return d ~= nil and d <= M.ZONE_ALONG_M
 end
 
@@ -104,8 +129,12 @@ end
 
 local function passedStop(t, stop)
   if not couldBePast(t, stop) then return false end
-  if t.inZone and t.dist > M.PASSED_M and t.dist > t.minDist + 20 then return true end       -- drove away from it
-  return t.off ~= nil and stop.along ~= nil and t.along > stop.along + M.PASSED_M and t.dist > M.PASSED_M   -- the road went on past it
+  local onLine = t.off ~= nil and stop.along ~= nil
+  local stillAhead = onLine and t.along < stop.along - M.ZONE_ALONG_M      -- the road still leads to it
+  -- a stop off the line is reached off it (round a block, by the road beside): room to get there before it counts as passed
+  local far = offLine(stop) and M.OFF_LINE_PASS_M or M.PASSED_M
+  if t.inZone and not stillAhead and t.dist > far and t.dist > t.minDist + 20 then return true end   -- drove away from it
+  return onLine and t.along > stop.along + far and t.dist > math.max(M.PASSED_M, far * 0.5)   -- the road went on past it
 end
 
 local function mark(t, stop)
@@ -294,6 +323,7 @@ function M.update(t, dt, s)
   scoring.sample(t.score, dt, speed, s.aLong, s.aLat, doorsOpen, over)
 
   t.dist = geo.dist(s.lat, s.lon, stop.lat, stop.lon)
+  t.busLat, t.busLon = s.lat, s.lon
   t.alongTimer = t.alongTimer - dt
   if t.alongTimer <= 0 then
     t.alongTimer = 0.5

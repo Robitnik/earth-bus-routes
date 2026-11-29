@@ -25,8 +25,23 @@ local function offsetLatLon(lat, lon, east, north)
   return lat + north / 111195, lon + east / (111195 * math.cos(math.rad(lat)))
 end
 
--- The zone of a stop: { corners = { {lat, lon} x4 in order }, centre = {lat, lon}, bearing } or nil. `along`: metres along the road.
-function M.zone(route, along)
+M.NEAR_LINE_M = 10       -- a stop object (platform, pole) this near the route's line stands by it: the bay is the lane on the right
+M.KERB_M = 3             -- a stop object farther off (a parallel road, a bay, a station): the bay's middle is this far from it, toward the line
+
+-- How far across the way of travel the middle of a stop's bay lies (metres, > 0 on the right). A stop object by the line: the lane
+-- on the right. One farther off (2026-11-29, seen in the game: a stop on a parallel road had its bay on the main road, where the bus
+-- does not stop): beside the object, on its own road, turned the way of the route.
+function M.lateral(route, along, stop)
+  local off = stop and stop.lat and tonumber(stop.off) or 0
+  if off <= M.NEAR_LINE_M then return M.LANE_OFFSET_M end
+  local side = geo.sideOf(route.path, route.cum, along, stop.lat, stop.lon)
+  if math.abs(side) <= M.NEAR_LINE_M then return M.LANE_OFFSET_M end      -- (off the line ahead or behind, not to the side)
+  return side - (side > 0 and M.KERB_M or -M.KERB_M)
+end
+
+-- The zone of a stop: { corners = { {lat, lon} x4 in order }, centre = {lat, lon}, bearing } or nil. `along`: metres along the road;
+-- `stop` (optional): the stop, whose object places the bay when it stands off the line (M.lateral).
+function M.zone(route, along, stop)
   if not (route and route.path and #route.path >= 2) then return nil end
   local lat, lon, bearing = geo.pointAt(route.path, route.cum, along)
   if not lat then return nil end
@@ -39,7 +54,7 @@ function M.zone(route, along)
     local la, lo = offsetLatLon(lat, lon, e, n)
     return { la, lo }
   end
-  local h, w, o = M.LENGTH_M / 2, M.WIDTH_M / 2, M.LANE_OFFSET_M
+  local h, w, o = M.LENGTH_M / 2, M.WIDTH_M / 2, M.lateral(route, along, stop)
   local cl, cn = offsetLatLon(lat, lon, rx * o, ry * o)
   return { corners = { at(-h, o - w), at(h, o - w), at(h, o + w), at(-h, o + w) }, centre = { cl, cn }, bearing = bearing or 0 }
 end
@@ -52,7 +67,7 @@ function M.plan(t, done, now)
   local out = {}
   if done and now and done.at and now - done.at < M.DONE_FADE_S then
     local s = t.route.stops[done.index]
-    local z = s and M.zone(t.route, s.along or 0)
+    local z = s and M.zone(t.route, s.along or 0, s)
     if z then
       local k = (now - done.at) / M.DONE_FADE_S
       out[#out + 1] = { kind = 'done', state = done.state or 'done', alpha = 1 - k * k, index = done.index,
@@ -66,7 +81,7 @@ function M.plan(t, done, now)
     if not s then break end
     local ahead = (s.along or 0) - (t.along or 0)
     if ahead <= M.SHOW_M and ahead > -80 then
-      local z = M.zone(r, s.along or 0)
+      local z = M.zone(r, s.along or 0, s)
       if z then
         local state = 'soon'
         if k == 0 then
@@ -114,7 +129,7 @@ end
 
 -- One stop: the start stop of a trip that waits for the bus
 function M.planStart(route, stop)
-  local z = M.zone(route, stop.along or 0)
+  local z = M.zone(route, stop.along or 0, stop)
   if not z then return {} end
   return { { kind = 'next', state = 'approach', alpha = 1, index = stop.index or 1, name = stop.name, zone = z, ref = route.ref,
     to = route.to } }

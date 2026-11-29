@@ -569,4 +569,24 @@ function T.a_broken_shift_hook_ends_the_shift_and_the_trip_finishes_as_a_trip()
   cleanup()
 end
 
+-- 2026-11-29, seen in the game: a reset of the bus (BeamNG.Earth's rescue off a bridge, the player's recovery) cleared the route on
+-- the SOR's driver terminal, and nothing sent it again before the terminus
+function T.the_screens_of_the_bus_get_the_stops_again_after_a_reset_and_now_and_then()
+  local m, env, r = setup()
+  env.displays = {}
+  package.loaded['earthBusRoutes/world'].busDisplay = function(veh, route, stops) env.displays[#env.displays + 1] = #stops end
+  openRoute(m, env, r)
+  m.uiStartShift(240, false)
+  assert(m.model().tripActive)
+  m.onUpdate(0.5, 0.5)
+  local n = #env.displays
+  m.onVehicleResetted(7)
+  for _ = 1, 3 do m.onUpdate(0.5, 0.5) end
+  assert(#env.displays > n and env.displays[#env.displays] > 0, 'sent again after the reset')
+  n = #env.displays
+  for _ = 1, 25 do m.onUpdate(0.5, 0.5) end
+  assert(#env.displays > n, 'sent again now and then')
+  cleanup()
+end
+
 return T

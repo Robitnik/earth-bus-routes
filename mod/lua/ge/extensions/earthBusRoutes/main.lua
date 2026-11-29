@@ -7,7 +7,7 @@
 
 local M = {}
 local TAG = 'earthBusRoutes'
-M.VERSION = '0.13.1'
+M.VERSION = '0.13.2'
 -- Features of beamngEarth_api this mod needs (docs/ADDONS.md "Modding API v1").
 M.NEEDS = { 'pose', 'place', 'teleport', 'gpsRoute', 'events', 'options' }
 M.PREFETCH_MOVE_M = 250
@@ -17,6 +17,7 @@ M.ARRIVE_M = 60             -- a drive-to-the-start trip begins when the bus is 
 M.ARRIVE_SPEED = 4         -- ... and slower than this (m/s)
 M.BOARD_GAP_S = 120        -- the departure is the first one after the arrival plus this much
 M.REVERSE_GAP_S = 300        -- the reverse trip leaves this long after the arrival
+M.DISPLAY_AGAIN_S = 10       -- the bus's screens are sent the stops ahead this often during a trip (a reset of the bus clears them)
 
 local datasvc = require('earthBusRoutes/datasvc')
 local osm = require('earthBusRoutes/osm')
@@ -1890,6 +1891,15 @@ function M.onUpdate(dtReal, dtSim)
   datasvc.update(dtReal or 0)
   if S.starting then startingFrame(dtReal or 0) end
   if S.trip then tripFrame(dtSim or 0) end
+  -- the stops ahead, sent to the bus's screens again (a reset of the bus, by the player or by BeamNG.Earth's rescue off a bridge,
+  -- clears the route on some of them: 2026-11-29, the SOR's terminal was empty all the way to the terminus)
+  if S.trip and S.trip.veh and (S.trip.idx or 1) <= #S.trip.route.stops then
+    S.displayAgain = (S.displayAgain or M.DISPLAY_AGAIN_S) - (dtReal or 0)
+    if S.displayAgain <= 0 then
+      S.displayAgain = M.DISPLAY_AGAIN_S
+      pcall(world.busDisplay, S.trip.veh, S.trip.route, stopsAhead(S.trip))
+    end
+  end
   if S.armed and not S.trip and not S.starting then armedFrame(dtReal or 0) end
   shiftrun.frame(dtReal or 0, dtSim or 0)
   busnetrun.frame(dtReal or 0)
@@ -1958,6 +1968,13 @@ function M.onBeamNGEarthTeleported()
   shiftrun.onTeleport()
   busnetrun.onTeleport()
   fleetrun.onTeleport()
+end
+
+-- The bus of the trip was reset (the player's recovery, BeamNG.Earth's rescue): its screens get the route again a moment later
+function M.onVehicleResetted(vehId)
+  local veh = S.trip and S.trip.veh
+  local ok, id = pcall(function() return veh and veh:getID() end)
+  if ok and id ~= nil and id == vehId then S.displayAgain = 1 end
 end
 
 function M.onVehicleSwitched()
