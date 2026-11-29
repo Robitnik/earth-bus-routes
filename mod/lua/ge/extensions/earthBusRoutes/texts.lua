@@ -37,6 +37,9 @@ local PACKS = {
     dutySwap = 'Bus change: take No. {no}, {name}.',
     dutyBusFailed = 'The bus could not be given ({why}): the duty goes on in this vehicle.',
     dutyHome = 'Duty over: drive back to {place}.',
+    dutyWalk = 'Duty: walk to bus No. {no}, {name}: it stands at the stop.',
+    dutySwapWalk = 'Bus change: get out and walk to No. {no}, {name}.',
+    dutyBusGone = 'The bus of the duty is gone: the duty ends.',
   },
   uk = {
     mkWaiting = 'чекає {n}',
@@ -66,6 +69,9 @@ local PACKS = {
     dutySwap = 'Заміна автобуса: беріть № {no}, {name}.',
     dutyBusFailed = 'Не вдалося видати автобус ({why}): наряд триває на цій машині.',
     dutyHome = 'Наряд завершено: поверніться на {place}.',
+    dutyWalk = 'Наряд: йдіть до автобуса № {no}, {name}, він стоїть на зупинці.',
+    dutySwapWalk = 'Заміна автобуса: вийдіть і йдіть до № {no}, {name}.',
+    dutyBusGone = 'Автобуса наряду більше немає: наряд завершено.',
   },
   de = {
     mkWaiting = '{n} warten',
@@ -95,6 +101,9 @@ local PACKS = {
     dutySwap = 'Buswechsel: nehmen Sie Nr. {no}, {name}.',
     dutyBusFailed = 'Der Bus konnte nicht ausgegeben werden ({why}): der Dienst geht mit diesem Fahrzeug weiter.',
     dutyHome = 'Dienst beendet: fahren Sie zurück nach {place}.',
+    dutyWalk = 'Dienst: gehen Sie zu Bus Nr. {no}, {name}, er steht an der Haltestelle.',
+    dutySwapWalk = 'Buswechsel: steigen Sie aus und gehen Sie zu Nr. {no}, {name}.',
+    dutyBusGone = 'Der Bus des Dienstes ist weg: der Dienst endet.',
   },
   es = {
     mkWaiting = '{n} esperan',
@@ -124,6 +133,9 @@ local PACKS = {
     dutySwap = 'Cambio de autobús: tome el n.º {no}, {name}.',
     dutyBusFailed = 'No se pudo asignar el autobús ({why}): el servicio sigue con este vehículo.',
     dutyHome = 'Servicio terminado: vuelva a {place}.',
+    dutyWalk = 'Servicio: vaya al autobús n.º {no}, {name}, está en la parada.',
+    dutySwapWalk = 'Cambio de autobús: baje y vaya al n.º {no}, {name}.',
+    dutyBusGone = 'El autobús del servicio ya no está: el servicio termina.',
   },
   fr = {
     mkWaiting = '{n} attendent',
@@ -153,6 +165,9 @@ local PACKS = {
     dutySwap = 'Changement de bus : prenez le n° {no}, {name}.',
     dutyBusFailed = 'Le bus n\'a pas pu être attribué ({why}) : le service continue avec ce véhicule.',
     dutyHome = 'Service terminé : retournez à {place}.',
+    dutyWalk = 'Service : allez au bus n° {no}, {name}, il attend à l\'arrêt.',
+    dutySwapWalk = 'Changement de bus : descendez et allez au n° {no}, {name}.',
+    dutyBusGone = 'Le bus du service a disparu : le service se termine.',
   },
   ja = {
     mkWaiting = '{n}人待ち',
@@ -182,6 +197,9 @@ local PACKS = {
     dutySwap = '車両交代：{no} 号車、{name} に乗り換えてください。',
     dutyBusFailed = 'バスを割り当てられませんでした（{why}）。この車両で勤務を続けます。',
     dutyHome = '勤務終了：{place} へ戻ってください。',
+    dutyWalk = '勤務：{no} 号車（{name}）へ歩いてください。停留所に停まっています。',
+    dutySwapWalk = '車両交代：降りて {no} 号車（{name}）へ歩いてください。',
+    dutyBusGone = '勤務のバスがなくなりました。勤務を終了します。',
   },
   ko = {
     mkWaiting = '{n}명 대기',
@@ -211,6 +229,9 @@ local PACKS = {
     dutySwap = '차량 교대: {no}번, {name}에 탑승하세요.',
     dutyBusFailed = '버스를 배정하지 못했습니다({why}). 이 차량으로 근무를 계속합니다.',
     dutyHome = '근무 종료: {place}(으)로 돌아가세요.',
+    dutyWalk = '근무: {no}번 버스({name})로 걸어가세요. 정류장에 서 있습니다.',
+    dutySwapWalk = '차량 교대: 내려서 {no}번({name})으로 걸어가세요.',
+    dutyBusGone = '근무 버스가 사라졌습니다. 근무를 종료합니다.',
   },
   pl = {
     mkWaiting = 'czeka {n}',
@@ -240,6 +261,9 @@ local PACKS = {
     dutySwap = 'Zmiana autobusu: weź nr {no}, {name}.',
     dutyBusFailed = 'Nie udało się przydzielić autobusu ({why}): służba trwa w tym pojeździe.',
     dutyHome = 'Koniec służby: wróć do {place}.',
+    dutyWalk = 'Służba: idź do autobusu nr {no}, {name}, stoi na przystanku.',
+    dutySwapWalk = 'Zmiana autobusu: wysiądź i idź do nr {no}, {name}.',
+    dutyBusGone = 'Autobusu służby już nie ma: służba się kończy.',
   },
   pt_BR = {
     mkWaiting = '{n} esperando',
@@ -269,6 +293,9 @@ local PACKS = {
     dutySwap = 'Troca de ônibus: pegue o nº {no}, {name}.',
     dutyBusFailed = 'Não foi possível entregar o ônibus ({why}): a escala segue neste veículo.',
     dutyHome = 'Escala encerrada: volte para {place}.',
+    dutyWalk = 'Escala: vá até o ônibus nº {no}, {name}, ele está no ponto.',
+    dutySwapWalk = 'Troca de ônibus: desça e vá até o nº {no}, {name}.',
+    dutyBusGone = 'O ônibus da escala sumiu: a escala termina.',
   },
   pt_PT = {
     mkWaiting = '{n} à espera',
@@ -298,6 +325,9 @@ local PACKS = {
     dutySwap = 'Troca de autocarro: apanhe o n.º {no}, {name}.',
     dutyBusFailed = 'Não foi possível atribuir o autocarro ({why}): o serviço continua neste veículo.',
     dutyHome = 'Serviço terminado: regresse a {place}.',
+    dutyWalk = 'Serviço: vá até ao autocarro n.º {no}, {name}, está na paragem.',
+    dutySwapWalk = 'Troca de autocarro: saia e vá até ao n.º {no}, {name}.',
+    dutyBusGone = 'O autocarro do serviço desapareceu: o serviço termina.',
   },
   ru = {
     mkWaiting = 'ждут {n}',
@@ -327,6 +357,9 @@ local PACKS = {
     dutySwap = 'Смена автобуса: берите № {no}, {name}.',
     dutyBusFailed = 'Не удалось выдать автобус ({why}): наряд продолжается на этой машине.',
     dutyHome = 'Наряд завершён: вернитесь на {place}.',
+    dutyWalk = 'Наряд: идите к автобусу № {no}, {name}, он стоит на остановке.',
+    dutySwapWalk = 'Смена автобуса: выйдите и идите к № {no}, {name}.',
+    dutyBusGone = 'Автобуса наряда больше нет: наряд завершён.',
   },
   zh_Hans = {
     mkWaiting = '{n} 人等候',
@@ -356,6 +389,9 @@ local PACKS = {
     dutySwap = '换车：请换乘 {no} 号，{name}。',
     dutyBusFailed = '无法分配车辆（{why}）：继续使用当前车辆执勤。',
     dutyHome = '班次结束：请返回{place}。',
+    dutyWalk = '班次：步行到 {no} 号车（{name}），它停在车站。',
+    dutySwapWalk = '换车：下车，步行到 {no} 号车（{name}）。',
+    dutyBusGone = '班次的车辆不见了：班次结束。',
   },
   zh_Hant = {
     mkWaiting = '{n} 人等候',
@@ -385,6 +421,9 @@ local PACKS = {
     dutySwap = '換車：請換乘 {no} 號，{name}。',
     dutyBusFailed = '無法分配車輛（{why}）：繼續使用目前車輛執勤。',
     dutyHome = '班次結束：請返回{place}。',
+    dutyWalk = '班次：步行到 {no} 號車（{name}），它停在車站。',
+    dutySwapWalk = '換車：下車，步行到 {no} 號車（{name}）。',
+    dutyBusGone = '班次的車輛不見了：班次結束。',
   },
 }
 M.PACKS = PACKS

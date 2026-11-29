@@ -20,6 +20,24 @@
       </div>
     </div>
 
+    <!-- a duty (plan 010): walking to the bus of the first trip -->
+    <div v-else-if="d.report" class="armed report">
+      <header class="blind">
+        <span class="plate">{{ d.report.ref }}</span>
+        <span class="led dest">{{ d.report.to }}</span>
+        <span class="led clock">{{ timeLabel(d.report.departs) }}</span>
+      </header>
+      <div class="armed-body">
+        <div class="armed-label">{{ tr("hud.report", { no: d.report.no }) }}</div>
+        <div class="armed-stop">{{ d.report.name }}</div>
+        <div class="armed-dist" :class="{ late: d.report.late > 60 }">{{ reportDist }}</div>
+        <div class="armed-hint">
+          {{ tr("hud.reportHint", { stop: d.report.stop, time: timeLabel(d.report.departs) }) }}
+          <template v-if="d.report.late > 60"> · <span class="late">{{ tr("hud.lateBy", { min: Math.ceil(d.report.late / 60) }) }}</span></template>
+        </div>
+      </div>
+    </div>
+
     <!-- a shift between two trips: the dispatcher's next trip, the wait and the delay -->
     <div v-else-if="d.layover" class="armed layover">
       <header class="blind">
@@ -283,7 +301,8 @@ events.on("EarthBusRoutesAchievement", a => {
 
 // ---- the numbers
 const lineColour = computed(() => (d.value && ((d.value.route && d.value.route.colour) || (d.value.armed && d.value.armed.colour)
-  || (d.value.layover && d.value.layover.colour) || (d.value.service && d.value.service.colour))) || "#4aa3df")
+  || (d.value.layover && d.value.layover.colour) || (d.value.service && d.value.service.colour) || (d.value.report && d.value.report.colour))) || "#4aa3df")
+const reportDist = computed(() => (d.value && d.value.report && d.value.report.dist != null ? distLabel(d.value.report.dist, d.value.report.units) : ""))
 const armedDist = computed(() => {
   const a = d.value && d.value.armed
   if (!a) return ""
@@ -314,6 +333,7 @@ const layoverCls = computed(() => (d.value && d.value.layover && d.value.layover
 const layoverHint = computed(() => {
   const l = d.value && d.value.layover
   if (!l) return ""
+  if (l.swap && l.away) return tr("hud.goToBus", { no: l.swap.no, name: l.swap.name, dist: l.swap.dist != null ? distLabel(l.swap.dist, l.units) : "" })
   if (l.away) return tr("hud.layoverAway")
   if (l.loading) return tr("hud.layoverLoading")
   return tr("hud.layoverWait", { n: l.number, time: timeLabel(l.departs), end: hm(l.endsIn) })

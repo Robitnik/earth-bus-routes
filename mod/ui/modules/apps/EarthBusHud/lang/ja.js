@@ -87,6 +87,9 @@ export default {
     "hud.past.passed": "通過",
     "hud.stopOf": "{n}停留所中 {i}番目",
     "hud.toEnd": "終点まで {d}",
+    "hud.report": "{no} 号車へ歩いてください",
+    "hud.reportHint": "ゲームの乗車キーで乗ってください。{stop} を {time} に発車します。",
+    "hud.goToBus": "降りて {no} 号車（{name}）へ：{dist}",
   },
   ach: {
     "first_trip": "初めての便",

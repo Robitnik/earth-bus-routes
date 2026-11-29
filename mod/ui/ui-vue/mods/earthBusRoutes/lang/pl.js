@@ -488,7 +488,7 @@ export default {
   "duty.prHint": "Znane: linie, którymi już jeździłeś. Nowe: którymi jeszcze nie.",
   "duty.buses": "Pasuje {n} twoich autobusów",
   "duty.noBuses": "Żaden twój autobus nie ma tej skrzyni: służba weźmie dowolny.",
-  "duty.stage": "Na razie autobus jest wydawany tam, gdzie zaczyna się pierwszy kurs; dojście pieszo pojawi się w późniejszej wersji.",
+  "duty.stage": "Autobus stoi na przystanku pierwszego kursu; zaczynasz pieszo 75 m od niego i wsiadasz klawiszem gry do wsiadania. Zmiana autobusu to spacer do następnego.",
   "duty.make": "Ułóż służbę",
   "duty.making": "Wczytuję linie dworca…",
   "duty.another": "Inna służba",

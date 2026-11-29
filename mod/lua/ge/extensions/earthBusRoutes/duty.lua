@@ -7,6 +7,7 @@ local geo = require('earthBusRoutes/geomath')
 local schedule = require('earthBusRoutes/schedule')
 local demand = require('earthBusRoutes/demand')
 local fleetcat = require('earthBusRoutes/fleetcat')
+local markers = require('earthBusRoutes/markers')
 local M = {}
 
 M.DURATIONS = { 120, 240, 360, 480 }  -- minutes a duty lasts
@@ -378,6 +379,60 @@ function M.assignBuses(trips, o, seed)
     if bi > 1 then trips[b.from].swapBefore = true end
   end
   return buses
+end
+
+-- ---- where the buses stand and where the player walks from (stage C) -------------------------------------------------------
+
+M.WALK_M = 75               -- the player starts this far from the bus (50-100 m, the player asked) ...
+M.WALK_SIDE_M = 7           -- ... beside the road (the pavement), on the side of the stop
+M.SWAP_CLEAR_M = 25         -- the next bus is not put this near the one the player stands in ...
+M.SWAP_SHIFT_M = 35         -- ... it stands this much further along the line then
+
+local function offset(lat, lon, bearing, fwd, right)
+  local b = math.rad(bearing or 0)
+  local e = math.sin(b) * fwd + math.cos(b) * right
+  local n = math.cos(b) * fwd - math.sin(b) * right
+  return lat + n / 111195, lon + e / (111195 * math.cos(math.rad(lat)))
+end
+
+-- a bus parked at `along` m on the route, in the bay of `stop` (markers.zone): { lat, lon, aheadLat, aheadLon }
+local function parkAt(route, along, stop)
+  local z = markers.zone(route, along, stop)
+  if not z then return nil end
+  local lat, lon = z.centre[1], z.centre[2]
+  local aLat, aLon = offset(lat, lon, z.bearing, 10, 0)
+  return { lat = lat, lon = lon, aheadLat = aLat, aheadLon = aLon, bearing = z.bearing }
+end
+
+-- The start of a duty on foot: the bus in the bay of the stop its first trip leaves from, the player WALK_M from it along the road
+-- (behind it when the road goes back that far, else ahead), on the pavement, looking at it.
+-- Returns { bus = { lat, lon, aheadLat, aheadLon }, walker = { lat, lon, lookLat, lookLon } } or nil.
+function M.parkSpots(route, startIndex)
+  local stop = route.stops[startIndex]
+  if not (stop and route.path and #route.path >= 2) then return nil end
+  local a = stop.along or 0
+  local bus = parkAt(route, a, stop)
+  if not bus then return nil end
+  local wa = (a - M.WALK_M >= 0) and (a - M.WALK_M) or math.min(route.length or (a + M.WALK_M), a + M.WALK_M)
+  local plat, plon, bearing = geo.pointAt(route.path, route.cum, wa)
+  local side = markers.lateral(route, a, stop) >= 0 and 1 or -1
+  local wlat, wlon = offset(plat, plon, bearing, 0, side * M.WALK_SIDE_M)
+  return { bus = bus, walker = { lat = wlat, lon = wlon, lookLat = bus.lat, lookLon = bus.lon } }
+end
+
+-- A bus change at the hub: the next bus in the bay of the stop the next trip leaves from, moved along the line when the bus the
+-- player stands in (oldLat, oldLon; nil when unknown) is there. { lat, lon, aheadLat, aheadLon } or nil.
+function M.swapSpot(route, startIndex, oldLat, oldLon)
+  local stop = route.stops[startIndex]
+  if not (stop and route.path and #route.path >= 2) then return nil end
+  local a = stop.along or 0
+  local spot = parkAt(route, a, stop)
+  if spot and oldLat and geo.dist(spot.lat, spot.lon, oldLat, oldLon) < M.SWAP_CLEAR_M then
+    local len = route.length or a
+    local a2 = (a + M.SWAP_SHIFT_M <= len) and (a + M.SWAP_SHIFT_M) or math.max(0, a - M.SWAP_SHIFT_M)
+    spot = parkAt(route, a2, stop) or spot
+  end
+  return spot
 end
 
 -- The duty's trips as the shift (shift.lua, source 'duty') chains them

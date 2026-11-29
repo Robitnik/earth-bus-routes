@@ -334,3 +334,9 @@ Object.assign(MENU_STATES, {
   dutysheet: { ...common2, screen: "duty", stations, duty: { ...dutyBase, sheet: dutySheet } },
   dutyerr: { ...common2, screen: "duty", stations, duty: { ...dutyBase, form: { ...dutyForm, startMode: "now" }, err: "notrips" } },
 })
+Object.assign(HUD_STATES, {
+  dutyreport: { report: { no: 23, name: "SOR CN(G) 12 CN 12 CDS Náchod (6M)", ref: "363", colour: "#c0572b", to: "Hronov, nám.", stop: "Náchod, aut. st.",
+    departs: 21120, now: 20400, dist: 74, units: "km/h", late: 0 } },
+  dutyswap: { layover: { ref: "305", colour: "#2f9e8f", from: "Náchod, aut. st.", to: "Police n.Met., aut. st.", planned: 33000, departs: 33000, remaining: 1260,
+    late: 0, number: 5, away: true, loading: false, endsIn: 16000, units: "km/h", swap: { no: 41, name: "Mercedes-Benz Sprinter CDS Náchod", dist: 38 } } },
+})

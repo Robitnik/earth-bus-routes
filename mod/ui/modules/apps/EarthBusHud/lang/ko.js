@@ -87,6 +87,9 @@ export default {
     "hud.past.passed": "통과",
     "hud.stopOf": "{n}개 중 {i}번째 정류장",
     "hud.toEnd": "종점까지 {d}",
+    "hud.report": "{no}번 버스로 걸어가세요",
+    "hud.reportHint": "게임의 차량 탑승 키로 타세요. {stop}에서 {time}에 출발합니다.",
+    "hud.goToBus": "내려서 {no}번 버스({name})로 가세요: {dist}",
   },
   ach: {
     "first_trip": "첫 운행",

@@ -488,7 +488,7 @@ export default {
   "duty.prHint": "Conhecidas: linhas que você já dirigiu. Novas: as que ainda não.",
   "duty.buses": "{n} dos seus ônibus servem",
   "duty.noBuses": "Nenhum dos seus ônibus tem esse câmbio: a escala usa qualquer um.",
-  "duty.stage": "Por enquanto o ônibus é entregue onde começa a primeira viagem; ir a pé até ele virá numa versão futura.",
+  "duty.stage": "O ônibus está no ponto da primeira viagem; você começa a pé a 75 m e entra com a tecla do jogo de entrar no veículo. Uma troca de ônibus é uma caminhada até o próximo.",
   "duty.make": "Montar a escala",
   "duty.making": "Carregando as linhas da rodoviária…",
   "duty.another": "Outra escala",

@@ -87,6 +87,9 @@ export default {
     "hud.past.passed": "已駛過",
     "hud.stopOf": "第 {i} 站，共 {n} 站",
     "hud.toEnd": "距終點 {d}",
+    "hud.report": "步行到 {no} 號車",
+    "hud.reportHint": "用遊戲的上車鍵上車。{time} 從{stop}發車。",
+    "hud.goToBus": "下車，步行到 {no} 號車（{name}）：{dist}",
   },
   ach: {
     "first_trip": "第一趟行程",

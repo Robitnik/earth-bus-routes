@@ -1865,6 +1865,7 @@ end
 function M.onPreRender()
   if not S.earth then return end
   if S.trip and not S.trip.finished then pcall(ghostrun.draw, S.trip, S.opts) end
+  if S.shift then pcall(dutyrun.draw) end
   if S.opts.markers == 'off' then world.drawMarkers({}) return end
   local items
   if S.trip and not S.trip.finished then
@@ -1914,7 +1915,7 @@ function M.onUpdate(dtReal, dtSim)
   end
   if S.armed and not S.trip and not S.starting then armedFrame(dtReal or 0) end
   shiftrun.frame(dtReal or 0, dtSim or 0)
-  dutyrun.frame()
+  dutyrun.frame(dtReal or 0)
   busnetrun.frame(dtReal or 0)
   voice.frame(dtReal or 0)
   fleetrun.frame(dtReal or 0)
@@ -2014,7 +2015,10 @@ busnetrun.attach(M, S, { publish = publish })
 fleetrun.attach(M, S, { publish = publish })
 shiftrun.attach(M, S, { publish = publish, loadRoute = loadRoute, beginTrip = beginTrip, buildPlan = buildPlan, currentTrips = currentTrips,
   goPlay = goPlay, endClockAndGps = endClockAndGps, dutySwap = function(sh, nxt) dutyrun.swap(sh, nxt) end,
-  dutyEnd = function(sh) dutyrun.onShiftEnd(sh) end })
+  dutyEnd = function(sh) dutyrun.onShiftEnd(sh) end,
+  dutyWalk = function(sh, dtReal, dtSim) dutyrun.walkFrame(sh, dtReal, dtSim) end,
+  dutyWalkHud = function(sh) return dutyrun.walkHud(sh) end,
+  dutySwapInfo = function() return dutyrun.swapInfo() end })
 dutyrun.attach(M, S, { publish = publish, loadRoute = loadRoute, currentTrips = currentTrips, beginTrip = beginTrip, goPlay = goPlay,
   stationsAround = stationsAround, mainStation = mainStation, tripOpts = tripOpts,
   shiftStartDuty = function(plan, d, go) shiftrun.startDuty(plan, d, go) end })

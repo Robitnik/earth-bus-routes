@@ -488,7 +488,7 @@ export default {
   "duty.prHint": "Connues : lignes que vous avez déjà conduites. Nouvelles : pas encore.",
   "duty.buses": "{n} de vos bus conviennent",
   "duty.noBuses": "Aucun de vos bus n'a cette boîte : le service en prend un quelconque.",
-  "duty.stage": "Pour l'instant le bus est remis là où commence la première course ; y aller à pied viendra dans une version ultérieure.",
+  "duty.stage": "Le bus attend à l'arrêt de la première course ; vous partez à pied à 75 m et montez avec la touche du jeu pour entrer dans le véhicule. Un changement de bus est une marche jusqu'au suivant.",
   "duty.make": "Établir la feuille",
   "duty.making": "Chargement des lignes de la gare…",
   "duty.another": "Autre feuille",

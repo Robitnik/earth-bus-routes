@@ -2,8 +2,9 @@
 -- fleetcat.lua knows the buses, shift.lua / shiftrun.lua run the trips one after the other (source 'duty'). This module only
 -- joins them to main.lua's state (S), the data service and the world; every entry point runs under pcall (a failure drops the duty,
 -- never the game).
--- Stage B (0.14.0): the player is given the bus where the first trip begins (their vehicle is replaced by it) and the next bus at
--- the hub in the same way. Walking to the bus is stage C.
+-- Stage C (0.14.1): the bus stands parked at the stop of the first trip and the player walks to it from 75 m away (the game's walking
+-- mode); a change of bus at the hub is a walk to the next one. Where walking or the spawn fails, stage B's way: the player's vehicle
+-- becomes the bus.
 local duty = require('earthBusRoutes/duty')
 local fleetcat = require('earthBusRoutes/fleetcat')
 local osm = require('earthBusRoutes/osm')
@@ -247,7 +248,56 @@ local function firstPlan(d)
     vehicle = { bus = true, seats = b.entry.seats, standing = b.entry.capacity - b.entry.seats }, vehicleName = b.entry.name }
 end
 
--- "Begin the duty"
+local function stopsFrom(route, i, n)
+  local out = {}
+  for k = i, math.min(#route.stops, i + (n or 8) - 1) do out[#out + 1] = route.stops[k] end
+  return out
+end
+
+local function scale() return tonumber(S.opts.timeScale) or 1 end
+
+-- What the HUD shows while the player walks to the bus of the first trip
+function M.walkHud(sh)
+  local W = sh.walk
+  if not W then return false end
+  local pose = world.pose()
+  local dist = pose and geo.dist(pose.lat, pose.lon, W.lat, W.lon) or nil
+  local plan = W.plan
+  local dep = plan.entry and plan.entry.at or plan.clock
+  guihooks.trigger('EarthBusRoutesHud', { report = { no = W.no, name = W.name, ref = plan.route.ref, colour = plan.route.colour,
+    to = plan.route.to, stop = plan.route.stops[plan.startIndex].name, departs = dep, now = W.clock,
+    dist = dist and math.floor(dist + 0.5) or nil, units = S.opts.units or 'km/h', late = math.max(0, math.floor(W.clock - dep)) } })
+  return true
+end
+
+-- shiftrun's frame while the player walks to the bus: the clock runs from the report time; getting in begins the first trip
+function M.walkFrame(sh, dtReal, dtSim)
+  local W = sh.walk
+  W.elapsed = W.elapsed + (dtSim or 0)
+  W.clock = W.clock0 + W.elapsed * scale()
+  world.clockSet(W.clock)
+  if not world.vehicleExists(W.busId) then
+    sh.walk = nil
+    world.toast(texts.t('dutyBusGone'), 6)
+    main.uiShiftEnd()
+    return
+  end
+  W.hudTimer = W.hudTimer - (dtReal or 0)
+  if W.hudTimer <= 0 then W.hudTimer = 0.5 M.walkHud(sh) end
+  if world.vehicleId() == W.busId then
+    local plan = W.plan
+    sh.walk = nil
+    plan.clock = W.clock                    -- early: the people board and the bus waits for its time; late: the late start counts
+    local late = math.max(0, math.floor(W.clock - schedule.scheduled(plan.entry.trip, plan.startIndex)))
+    sh.nextLate = late
+    H.beginTrip(plan)
+    if S.trip then S.trip.shiftLate = late end
+    sh.nextLate = nil
+  end
+end
+
+-- "Begin the duty". On foot (stage C) when the game has walking mode: the bus parked at the stop of the first trip, the player 75 m
+-- from it; else (or when that fails) as in stage B: the player's vehicle becomes the bus.
 function M.uiDutyStart()
   local d = D and D.duty
   if not d then return end
@@ -255,7 +305,10 @@ function M.uiDutyStart()
   local plan = firstPlan(d)
   local stop = plan.route.stops[plan.startIndex]
   local b1 = d.buses[1]
-  local function begin()
+  local full = S.routes[d.trips[1].routeId] or d.trips[1].route
+  local spots = world.walkAvailable() and duty.parkSpots(full, plan.startIndex) or nil
+
+  local function beginReplaced()
     local ok, veh = giveBus(b1)
     if ok then world.toast(texts.t('dutyBus', { no = b1.no, name = b1.entry.name }), 8) end
     later(M.SPAWN_WAIT_S, function()
@@ -267,14 +320,40 @@ function M.uiDutyStart()
       H.beginTrip(plan, true)
     end)
   end
+
+  local function beginOnFoot()
+    local busId, why = world.spawnParkedBus(b1.entry.model, b1.entry.config, spots.bus.lat, spots.bus.lon, spots.bus.aheadLat, spots.bus.aheadLon)
+    if not busId then log('W', TAG, 'duty: the bus could not be parked (' .. tostring(why) .. '): given in place') beginReplaced() return end
+    local ok, why2 = world.startWalking(spots.walker.lat, spots.walker.lon, spots.walker.lookLat, spots.walker.lookLon, busId)
+    if not ok then
+      log('W', TAG, 'duty: no walking (' .. tostring(why2) .. '): the bus is given in place')
+      world.removeVehicle(busId)
+      beginReplaced()
+      return
+    end
+    local sh = S.shift
+    if not sh then return end
+    sh.vehId = busId
+    sh.walk = { plan = plan, busId = busId, no = b1.no, name = b1.entry.name, lat = spots.bus.lat, lon = spots.bus.lon,
+      clock0 = d.reportClock, elapsed = 0, clock = d.reportClock, hudTimer = 0 }
+    world.clockBegin()
+    world.clockSet(d.reportClock)
+    world.busDisplay(world.vehicleById(busId), plan.route, stopsFrom(plan.route, plan.startIndex, 8))
+    world.toast(texts.t('dutyWalk', { no = b1.no, name = b1.entry.name }), 8)
+    H.publish()
+    M.walkHud(sh)
+  end
+
+  local begin = spots and beginOnFoot or beginReplaced
   H.shiftStartDuty(plan, d, function()
+    local target = spots and spots.walker or stop
     local pose = world.pose()
-    if pose and geo.dist(pose.lat, pose.lon, stop.lat, stop.lon) <= main.START_NEAR_M then
+    if pose and geo.dist(pose.lat, pose.lon, target.lat, target.lon) <= main.START_NEAR_M then
       H.goPlay()
       begin()
       return
     end
-    local ok, err = world.teleport(stop.lat, stop.lon, stop.name)
+    local ok, err = world.teleport(target.lat, target.lon, stop.name)
     if not ok then
       S.shift = nil
       S.err = 'Could not take you to the stop: ' .. tostring(err)
@@ -288,11 +367,28 @@ function M.uiDutyStart()
   end)
 end
 
--- shiftrun's layover: the next trip wants another bus (at the hub)
+-- shiftrun's layover: the next trip wants another bus (at the hub). On foot: the new bus parked at the stop of the next trip, the
+-- player gets out and walks to it (the layover waits for them in it); else the bus they stand in becomes the next one.
 function M.swap(sh, nxt)
   local d = sh.duty
   local b = d and d.buses[nxt.bus]
   if not b then return end
+  local route = S.routes[nxt.routeId]
+  local oldId = sh.vehId
+  if world.walkAvailable() and route then
+    local oLat, oLon = world.vehicleLatLon(oldId)
+    local spot = duty.swapSpot(route, nxt.startIndex or 1, oLat, oLon)
+    if spot then
+      local id, why = world.spawnParkedBus(b.entry.model, b.entry.config, spot.lat, spot.lon, spot.aheadLat, spot.aheadLon)
+      if id then
+        sh.vehId, sh.veh = id, world.vehicleById(id)
+        state().swap = { oldId = oldId, newId = id, no = b.no, name = b.entry.name, lat = spot.lat, lon = spot.lon, check = 0 }
+        world.toast(texts.t('dutySwapWalk', { no = b.no, name = b.entry.name }), 8)
+        return
+      end
+      log('W', TAG, 'duty: the next bus could not be parked (' .. tostring(why) .. '): given in place')
+    end
+  end
   local ok, veh = giveBus(b)
   if not ok then return end
   local okId, id = pcall(function() return veh:getID() end)
@@ -301,18 +397,56 @@ function M.swap(sh, nxt)
   world.toast(texts.t('dutySwap', { no = b.no, name = b.entry.name }), 8)
 end
 
+-- the layover's HUD: the bus to walk to, while the player is not in it yet
+function M.swapInfo()
+  local sw = D and D.swap
+  if not sw or sw.boarded then return nil end
+  local pose = world.pose()
+  return { no = sw.no, name = sw.name, dist = pose and math.floor(geo.dist(pose.lat, pose.lon, sw.lat, sw.lon) + 0.5) or nil }
+end
+
+-- the bus numbers over the buses the player walks to (main.onPreRender)
+function M.draw()
+  local sh = S.shift
+  if sh and sh.walk then world.drawBusTag(sh.walk.busId, '№ ' .. tostring(sh.walk.no)) end
+  local sw = D and D.swap
+  if sw and not sw.boarded then world.drawBusTag(sw.newId, '№ ' .. tostring(sw.no)) end
+end
+
 -- every frame (main.onUpdate)
-function M.frame()
+function M.frame(dtReal)
   local p = D and D.pending
   if p and (S.markerClock or 0) >= p.at then
     D.pending = nil
     p.fn()
   end
+  -- the old bus of a change: gone once the player is in the new one and does not see it
+  local sw = D and D.swap
+  if sw then
+    if not sw.boarded and world.vehicleId() == sw.newId then sw.boarded = true end
+    if sw.boarded then
+      sw.check = sw.check - (dtReal or 0)
+      if sw.check <= 0 then
+        sw.check = 1
+        local x, y, z = world.fleetPos(sw.oldId)
+        if not x or not world.fleetVisibleToPlayer(x, y, z) then
+          world.removeVehicle(sw.oldId)
+          D.swap = nil
+        end
+      end
+    end
+  end
 end
 
--- A duty that ends away from its hub: the way back is the player's (stage B: a message and the GPS)
+-- A duty that ends away from its hub: the way back is the player's (a message and the GPS). A bus of a change still standing goes.
 function M.onShiftEnd(sh)
   local d = sh and sh.duty
+  if sh then sh.walk = nil end
+  local sw = D and D.swap
+  if sw then
+    if world.vehicleId() ~= sw.oldId then world.removeVehicle(sw.oldId) end
+    D.swap = nil
+  end
   if d and d.runHome then
     world.toast(texts.t('dutyHome', { place = tostring(d.runHome.name) }), 8)
     pcall(world.gpsRoute, { { lat = d.runHome.lat, lon = d.runHome.lon, name = d.runHome.name } })
@@ -330,6 +464,10 @@ function M.attach(mainModule, st, host)
   M.model = guard('model', M.model, nil)
   M.frame = guard('frame', M.frame, nil)
   M.swap = guard('swap', M.swap, nil)
+  M.walkFrame = guard('walkFrame', M.walkFrame, nil)
+  M.walkHud = guard('walkHud', M.walkHud, false)
+  M.swapInfo = guard('swapInfo', M.swapInfo, nil)
+  M.draw = guard('draw', M.draw, nil)
   M.onShiftEnd = guard('onShiftEnd', M.onShiftEnd, nil)
 end
 

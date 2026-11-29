@@ -51,7 +51,8 @@ local function layoverModel(sh)
   return { ref = info.ref, from = info.from, to = info.to, colour = r and r.colour or nil, planned = info.planned, departs = info.departs,
     plannedLabel = clockLabel(info.planned), departsLabel = clockLabel(info.departs), nowLabel = clockLabel(L.clock),
     remaining = math.floor(info.remaining), late = math.floor(info.late), number = info.number, away = L.away or false, loading = L.route == nil,
-    clockWound = L.wound or false, endsIn = math.max(0, math.floor(sh.endClock - L.clock)) }
+    clockWound = L.wound or false, endsIn = math.max(0, math.floor(sh.endClock - L.clock)),
+    swap = sh.duty and H.dutySwapInfo and H.dutySwapInfo() or nil }
 end
 
 local function runModel(sh)
@@ -99,6 +100,7 @@ end
 function M.sendHud()
   local sh = S.shift
   if not sh or S.trip then return false end
+  if sh.walk and H.dutyWalkHud then return H.dutyWalkHud(sh) == true end
   local payload
   if sh.layover then payload = { layover = layoverHud(sh) }
   elseif sh.run then
@@ -381,6 +383,7 @@ function M.finish(now)
   if not sh then return end
   shift.finish(sh, now)
   if H.dutyEnd then pcall(H.dutyEnd, sh) end
+  sh.walk = nil
   local res = shift.result(sh)
   sh.layover, sh.run = nil, nil
   pcall(main.careerSetShift, false)
@@ -411,7 +414,7 @@ end
 function M.uiShiftEnd()
   local sh = S.shift
   if not sh then return end
-  local now = (sh.layover and sh.layover.clock) or (sh.run and sh.run.clock) or sh.arrivedAt or sh.startClock
+  local now = (sh.layover and sh.layover.clock) or (sh.run and sh.run.clock) or (sh.walk and sh.walk.clock) or sh.arrivedAt or sh.startClock
   if S.trip then now = S.trip.clock end
   M.finish(now)
 end
@@ -430,7 +433,7 @@ function M.abandon()
   S.shift = nil
   pcall(main.careerSetShift, false)
   if sh then
-    sh.layover, sh.run = nil, nil
+    sh.layover, sh.run, sh.walk = nil, nil, nil
     if not S.trip and not S.starting then H.endClockAndGps() guihooks.trigger('EarthBusRoutesHud', { idle = true }) end
     world.toast(texts.t('shiftDropped'), 5)
   end
@@ -489,6 +492,7 @@ end
 function M.frame(dtReal, dtSim)
   local sh = S.shift
   if not sh or S.trip or S.starting then return end
+  if sh.walk and H.dutyWalk then H.dutyWalk(sh, dtReal, dtSim) return end
   if not sh.run and not sh.layover then
     -- nothing runs and nothing waits (the world did not load after the teleport): the shift is lost, quietly
     if (S.markerClock or 0) - (sh.beganAt or 0) > 60 then M.abandon() end
@@ -519,7 +523,7 @@ function M.onTeleport()
   local sh = S.shift
   if not sh or S.trip or S.starting then return end
   if (S.markerClock or 0) - (sh.beganAt or 0) < M.TELEPORT_GRACE_S then return end
-  if sh.layover or sh.run then
+  if sh.layover or sh.run or sh.walk then
     M.uiShiftEnd()
     world.toast(texts.t('shiftEndedTeleport'), 4)
   end

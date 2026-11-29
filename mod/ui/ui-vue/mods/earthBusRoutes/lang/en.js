@@ -488,7 +488,7 @@ export default {
   "duty.prHint": "Known: lines you have driven. New: lines you have not driven yet.",
   "duty.buses": "{n} of your buses fit",
   "duty.noBuses": "None of your buses has this gearbox: the duty takes any.",
-  "duty.stage": "For now the bus is given where the first trip begins; walking to it comes in a later version.",
+  "duty.stage": "The bus stands at the stop of the first trip; you start 75 m from it on foot and get in with the game's enter-vehicle key. A bus change is a walk to the next bus.",
   "duty.make": "Make the sheet",
   "duty.making": "Loading the lines of the station…",
   "duty.another": "Another sheet",

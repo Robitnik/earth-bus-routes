@@ -295,4 +295,34 @@ function T.the_sheet_lists_the_report_the_trips_the_changes_and_the_end()
   assert(#ch == #d.trips and ch[1].id == d.trips[1].routeId and ch[1].startIndex == d.trips[1].startIndex and ch[1].entryTrip)
 end
 
+-- ---- on foot to the bus (stage C) ------------------------------------------------------------------------------------------
+
+function T.the_bus_stands_in_the_bay_and_the_player_walks_50_to_100_m_to_it()
+  local r = line(106, '6', { -2000, 0 }, { 4000, 0 }, 500)
+  for _, i in ipairs({ 1, 5, #r.stops - 1 }) do
+    local sp = assert(duty.parkSpots(r, i))
+    local s = r.stops[i]
+    assert(geo.dist(sp.bus.lat, sp.bus.lon, s.lat, s.lon) < 15, 'the bus stands at its stop')
+    local d = geo.dist(sp.walker.lat, sp.walker.lon, sp.bus.lat, sp.bus.lon)
+    assert(d >= 50 and d <= 100, 'stop ' .. i .. ': the walk is ' .. d .. ' m')
+    -- the bus faces the way of the line
+    local b = geo.bearing(sp.bus.lat, sp.bus.lon, sp.bus.aheadLat, sp.bus.aheadLon)
+    assert(math.abs(((b - 90) + 180) % 360 - 180) < 5, 'heading ' .. b)
+    -- the player stands off the road
+    local _, off = geo.along(r.path, r.cum, sp.walker.lat, sp.walker.lon)
+    assert(off >= 5, 'on the pavement: ' .. off)
+  end
+end
+
+function T.the_next_bus_is_not_put_where_the_player_stands_in_the_old_one()
+  local r = line(107, '7', { 0, 0 }, { 4000, 0 }, 500)
+  local free = assert(duty.swapSpot(r, 1, nil, nil))
+  local s = r.stops[1]
+  assert(geo.dist(free.lat, free.lon, s.lat, s.lon) < 15)
+  local taken = assert(duty.swapSpot(r, 1, free.lat, free.lon))
+  local d = geo.dist(taken.lat, taken.lon, free.lat, free.lon)
+  assert(d >= duty.SWAP_CLEAR_M and d <= 60, 'moved ' .. d .. ' m')
+  assert(geo.dist(taken.lat, taken.lon, s.lat, s.lon) <= 120, 'still at its stop (a trip begins within 120 m)')
+end
+
 return T

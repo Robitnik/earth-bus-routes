@@ -87,6 +87,9 @@ export default {
     "hud.past.passed": "passed by",
     "hud.stopOf": "Stop {i} of {n}",
     "hud.toEnd": "{d} to the end",
+    "hud.report": "Walk to bus No. {no}",
+    "hud.reportHint": "Get in with the game's enter-vehicle key. It leaves {stop} at {time}.",
+    "hud.goToBus": "Get out and walk to bus No. {no}, {name}: {dist}",
   },
   ach: {
     "first_trip": "First trip",

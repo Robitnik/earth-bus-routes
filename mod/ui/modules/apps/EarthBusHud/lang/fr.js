@@ -87,6 +87,9 @@ export default {
     "hud.past.passed": "passé",
     "hud.stopOf": "Arrêt {i} sur {n}",
     "hud.toEnd": "{d} jusqu’au terminus",
+    "hud.report": "Allez au bus n° {no}",
+    "hud.reportHint": "Montez avec la touche du jeu pour entrer dans le véhicule. Départ de {stop} à {time}.",
+    "hud.goToBus": "Descendez et allez au bus n° {no}, {name} : {dist}",
   },
   ach: {
     "first_trip": "Première course",

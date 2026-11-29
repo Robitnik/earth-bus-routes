@@ -488,7 +488,7 @@ export default {
   "duty.prHint": "Conhecidas: linhas que já conduziu. Novas: as que ainda não.",
   "duty.buses": "{n} dos seus autocarros servem",
   "duty.noBuses": "Nenhum dos seus autocarros tem esta caixa: o serviço usa qualquer um.",
-  "duty.stage": "Por agora o autocarro é entregue onde começa a primeira viagem; ir a pé até ele chegará numa versão futura.",
+  "duty.stage": "O autocarro está na paragem da primeira viagem; começa a pé a 75 m e entra com a tecla do jogo para entrar no veículo. Uma troca de autocarro é uma caminhada até ao seguinte.",
   "duty.make": "Preparar a folha",
   "duty.making": "A carregar as linhas da estação…",
   "duty.another": "Outra folha",

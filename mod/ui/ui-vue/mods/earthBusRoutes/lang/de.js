@@ -488,7 +488,7 @@ export default {
   "duty.prHint": "Bekannt: Linien, die Sie schon gefahren sind. Neu: die Sie noch nicht gefahren sind.",
   "duty.buses": "{n} Ihrer Busse passen",
   "duty.noBuses": "Keiner Ihrer Busse hat dieses Getriebe: der Dienst nimmt einen beliebigen.",
-  "duty.stage": "Vorerst wird der Bus dort ausgegeben, wo die erste Fahrt beginnt; zu Fuß hingehen kommt in einer späteren Version.",
+  "duty.stage": "Der Bus steht an der Haltestelle der ersten Fahrt; Sie beginnen 75 m entfernt zu Fuß und steigen mit der Einsteigen-Taste des Spiels ein. Ein Buswechsel ist ein Gang zum nächsten Bus.",
   "duty.make": "Dienstplan erstellen",
   "duty.making": "Lade die Linien des Bahnhofs…",
   "duty.another": "Anderer Plan",

@@ -680,4 +680,88 @@ function T.a_duty_is_made_on_its_page_given_a_bus_and_run_trip_after_trip()
   cleanup()
 end
 
+-- the world of a duty on foot: buses parked as vehicles of their own, the player on foot (the unicycle, id 99) until they get in
+local geo = require('earthBusRoutes/geomath')
+local function walkWorld(env)
+  dutyWorld(env)
+  local w = package.loaded['earthBusRoutes/world']
+  env.spawned, env.removed, env.exists, env.vid = {}, {}, {}, 7
+  w.walkAvailable = function() return true end
+  w.vehicleId = function() return env.vid end
+  w.vehicle = function() return env.inBus and { getID = function() return env.vid end } or nil end
+  w.vehicleById = function(id) return { getID = function() return id end } end
+  w.vehicleExists = function(id) return env.exists[id] == true end
+  w.spawnParkedBus = function(model, config, lat, lon)
+    local id = 50 + #env.spawned
+    env.spawned[#env.spawned + 1] = { id = id, model = model, lat = lat, lon = lon }
+    env.exists[id] = true
+    return id
+  end
+  w.vehicleLatLon = function(id)
+    for _, b in ipairs(env.spawned) do if b.id == id then return b.lat, b.lon end end
+  end
+  w.startWalking = function(lat, lon)
+    env.walkFrom = { lat = lat, lon = lon }
+    env.pose.lat, env.pose.lon = lat, lon
+    env.vid = 99
+    return true
+  end
+  w.removeVehicle = function(id) env.exists[id] = nil env.removed[#env.removed + 1] = id return true end
+end
+
+function T.a_duty_on_foot_parks_the_bus_the_player_walks_to_it_and_to_the_next_one()
+  local m, env, r = setup()
+  walkWorld(env)
+  env.pose.lat, env.pose.lon = r.stops[1].lat, r.stops[1].lon
+  m.uiOpen()
+  m.uiDutyOpen()
+  m.uiDutySet('minutes', 480)
+  m.uiDutySet('swaps', 1)
+  m.uiDutyBuild()
+  local sheet = assert(m.model().duty.sheet, 'a sheet')
+  assert(sheet.buses == 2, 'two buses: ' .. sheet.buses)
+  m.uiDutyStart()
+  assert(#env.spawned == 1 and #env.replaced == 0, 'the first bus is parked, the player not put in it')
+  local bus = env.spawned[1]
+  local d = geo.dist(env.walkFrom.lat, env.walkFrom.lon, bus.lat, bus.lon)
+  assert(d >= 50 and d <= 100, 'the player walks ' .. d .. ' m')
+  for _ = 1, 4 do m.onUpdate(0.5, 0.5) end
+  assert(not m.model().tripActive, 'no trip before the player is in the bus')
+  local rep = lastHud(env, 'report')
+  assert(rep and rep.no == sheet.rows[1].bus.no and rep.dist and rep.dist >= 50, 'the HUD says which bus and how far')
+  -- in the bus: the first trip
+  env.vid = bus.id
+  m.onUpdate(0.5, 0.5)
+  assert(m.model().tripActive and m.model().shift.source == 'duty', 'getting in begins the first trip')
+  -- the trips; at the change the next bus is parked and the player walks to it
+  local seen, swapHud, done = 1, false, 0
+  for _ = 1, sheet.trips do
+    if not (m.model().shift and m.model().shift.active) then break end
+    assert(driveDutyTrip(m, env), 'a trip ends')
+    done = done + 1
+    if #env.spawned > seen then
+      seen = #env.spawned
+      for _ = 1, 3 do m.onUpdate(0.5, 0.5) end
+      local lay = lastHud(env, 'layover')
+      if lay and lay.swap and lay.away then swapHud = true end
+      local old = env.spawned[seen - 1].id
+      env.vid = 99                                            -- out of the old bus ...
+      for _ = 1, 3 do m.onUpdate(0.5, 0.5) end
+      assert(not m.model().tripActive, 'the next trip waits for the player in the new bus')
+      env.vid = env.spawned[seen].id                          -- ... and into the new one
+      for _ = 1, 3 do m.onUpdate(0.5, 0.5) end
+      assert(env.exists[old] == nil, 'the old bus is gone once the player is in the new one and does not see it')
+    end
+    if done < sheet.trips then
+      assert(waitFor(m, function() return m.model().tripActive or not (m.model().shift and m.model().shift.active) end, 6000),
+        'the next trip begins')
+    end
+  end
+  assert(done == sheet.trips, done .. ' of ' .. sheet.trips)
+  assert(#env.spawned == 2 and #env.replaced == 0, 'two buses parked, none given in place')
+  assert(swapHud, 'the HUD showed the bus to walk to')
+  assert(m.model().screen == 'shiftResult')
+  cleanup()
+end
+
 return T

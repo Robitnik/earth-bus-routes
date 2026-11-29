@@ -87,6 +87,9 @@ export default {
     "hud.past.passed": "passou",
     "hud.stopOf": "Paragem {i} de {n}",
     "hud.toEnd": "{d} até ao fim",
+    "hud.report": "Vá até ao autocarro n.º {no}",
+    "hud.reportHint": "Entre com a tecla do jogo para entrar no veículo. Parte de {stop} às {time}.",
+    "hud.goToBus": "Saia e vá até ao autocarro n.º {no}, {name}: {dist}",
   },
   ach: {
     "first_trip": "Primeira viagem",

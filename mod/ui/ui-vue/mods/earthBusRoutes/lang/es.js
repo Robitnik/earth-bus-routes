@@ -488,7 +488,7 @@ export default {
   "duty.prHint": "Conocidas: líneas que ya ha conducido. Nuevas: las que aún no.",
   "duty.buses": "Le sirven {n} de sus autobuses",
   "duty.noBuses": "Ninguno de sus autobuses tiene esta caja: el servicio usa cualquiera.",
-  "duty.stage": "Por ahora el autobús se entrega donde empieza el primer viaje; ir andando hasta él llegará en una versión posterior.",
+  "duty.stage": "El autobús espera en la parada del primer viaje; empieza a pie a 75 m y sube con la tecla del juego para entrar en el vehículo. Un cambio de autobús es un paseo hasta el siguiente.",
   "duty.make": "Preparar la hoja",
   "duty.making": "Cargando las líneas de la estación…",
   "duty.another": "Otra hoja",

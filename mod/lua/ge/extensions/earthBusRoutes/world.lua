@@ -811,6 +811,137 @@ function M.fleetLoad(id)
   return pcall(function() be:queueObjectLua(id, "extensions.load('earthBusRoutes_busdriver')") end)
 end
 
+-- ---- on foot to the bus of a duty (plan 010, stage C) -----------------------------------------------------------------------
+-- The bus stands parked at the station (spawned as a vehicle of its own, nobody in it); the player is put on foot 50-100 m away
+-- (the game's walking mode, gameplay_walk: its "unicycle" is the player's vehicle then) and gets in with the game's own key.
+-- Unverified in the game: the spawn options, setWalkingMode with a position, the car's removal, the parking brake command.
+
+local function walkExt()
+  if not rawget(_G, 'gameplay_walk') then
+    local ex = rawget(_G, 'extensions')
+    if ex and ex.load then pcall(ex.load, 'gameplay_walk') end
+  end
+  return rawget(_G, 'gameplay_walk')
+end
+
+function M.walkAvailable()
+  local w = walkExt()
+  local cv = rawget(_G, 'core_vehicles')
+  return w ~= nil and w.setWalkingMode ~= nil and cv ~= nil and cv.spawnNewVehicle ~= nil and api() ~= nil and api().toGame ~= nil
+    and rawget(_G, 'vec3') ~= nil
+end
+
+-- the player's vehicle id (the unicycle while on foot)
+function M.vehicleId()
+  local veh = M.vehicle()
+  return veh and quiet(function() return veh:getID() end) or nil
+end
+
+function M.isWalking()
+  local w = rawget(_G, 'gameplay_walk')
+  return w ~= nil and w.isWalking ~= nil and quiet(w.isWalking) == true
+end
+
+-- the game's direction from a place to another (lat, lon each): a unit vec3 on the ground, or nil
+local function dirBetween(lat1, lon1, lat2, lon2)
+  local x1, y1 = toGround(lat1, lon1)
+  local x2, y2 = toGround(lat2, lon2)
+  if not (x1 and x2) then return nil end
+  local dx, dy = x2 - x1, y2 - y1
+  local l = math.sqrt(dx * dx + dy * dy)
+  if l < 0.01 then return nil end
+  return vec3(dx / l, dy / l, 0)
+end
+
+-- A bus of a duty parked at (lat, lon), its front towards (aheadLat, aheadLon), parking brake on, nobody in it. Returns its id or
+-- nil and why. The spawn costs about a second of a frame (BeamNG.Earth measured 1.1 s for the citybus).
+function M.spawnParkedBus(model, config, lat, lon, aheadLat, aheadLon)
+  local cv = rawget(_G, 'core_vehicles')
+  if not (cv and cv.spawnNewVehicle and api() and api().toGame) then return nil, 'the game cannot spawn vehicles here' end
+  local x, y, z = toGround(lat, lon)
+  if not x then return nil, 'no ground there' end
+  local dir = dirBetween(lat, lon, aheadLat, aheadLon) or vec3(0, 1, 0)
+  local ok, res = pcall(function()
+    local rot = quatFromDir(dir, vec3(0, 0, 1))
+    local veh = cv.spawnNewVehicle(model, { config = config, pos = vec3(x, y, z + 0.5), rot = rot, autoEnterVehicle = false,
+      centerRotation = false, removeTraffic = false })
+    if not veh then return nil end
+    spawn.safeTeleport(veh, vec3(x, y, z + 0.3), rot, nil, nil, false)
+    quiet(function() veh:queueLuaCommand('input.event("parkingbrake", 1, 1)') end)
+    return veh:getID()
+  end)
+  if not ok then return nil, tostring(res) end
+  if not res then return nil, 'the spawn gave no vehicle' end
+  return res
+end
+
+-- The player on foot at (lat, lon), looking towards (lookLat, lookLon); the vehicle they were in is removed (the player, 2026-11-29:
+-- "the car: remove it"), unless it is `keepId` (a bus of the duty). true, or false and why.
+function M.startWalking(lat, lon, lookLat, lookLon, keepId)
+  local w = walkExt()
+  if not (w and w.setWalkingMode) then return false, 'no walking mode' end
+  local x, y, z = toGround(lat, lon)
+  if not x then return false, 'no ground there' end
+  local before = M.vehicle()
+  local beforeId = before and quiet(function() return before:getID() end)
+  local wasWalking = M.isWalking()
+  local ok, err = pcall(function()
+    local front = dirBetween(lat, lon, lookLat, lookLon) or vec3(0, 1, 0)
+    local rot = quatFromDir(front, vec3(0, 0, 1))
+    local pos = vec3(x, y, z + 0.9)
+    if wasWalking then
+      spawn.safeTeleport(before, pos, rot, nil, nil, false)
+    else
+      local done = w.setWalkingMode(true, pos, rot, true)
+      if not done then error('the game did not put the player on foot') end
+    end
+  end)
+  if not ok then return false, tostring(err) end
+  if beforeId and not wasWalking and beforeId ~= keepId then
+    local now = M.vehicleId()
+    if now ~= beforeId then M.removeVehicle(beforeId) end
+  end
+  return true
+end
+
+function M.removeVehicle(id)
+  local veh = gameObject(id)
+  if not veh then return false end
+  if quiet(function() return veh:getJBeamFilename() end) == 'unicycle' then return false end    -- never the player's own legs
+  quiet(function() veh:delete() end)
+  return true
+end
+
+function M.vehicleExists(id) return gameObject(id) ~= nil end
+function M.vehicleById(id) return gameObject(id) end
+
+-- the place of a vehicle as lat, lon (nil when the world cannot say)
+function M.vehicleLatLon(id)
+  local veh = gameObject(id)
+  local a = api()
+  if not (veh and a and a.toGeo) then return nil end
+  local p = quiet(function() return veh:getPosition() end)
+  if not p then return nil end
+  local ok, lat, lon = pcall(function()
+    local la, lo = a.toGeo(p.x, p.y, p.z)
+    if type(la) == 'table' then return la.lat or la[1], la.lon or la[2] end
+    return la, lo
+  end)
+  if ok then return lat, lon end
+  return nil
+end
+
+-- "No. 23" written over the bus of a duty the player walks to (every frame, the debug drawer)
+function M.drawBusTag(id, text)
+  local dd = rawget(_G, 'debugDrawer')
+  local veh = gameObject(id)
+  if not (dd and dd.drawTextAdvanced and veh) then return end
+  pcall(function()
+    local p = veh:getPosition()
+    dd:drawTextAdvanced(vec3(p.x, p.y, p.z + 4.2), String and String(text) or text, ColorF(1, 0.85, 0.2, 1), true, false, ColorI(0, 0, 0, 170))
+  end)
+end
+
 -- ---- the HUD app and the menu page --------------------------------------------------------------------------------
 
 M.HUD_APP = 'EarthBusHud'

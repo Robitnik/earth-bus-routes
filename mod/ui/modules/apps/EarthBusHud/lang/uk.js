@@ -87,6 +87,9 @@ export default {
     "hud.past.passed": "проїхали",
     "hud.stopOf": "Зупинка {i} з {n}",
     "hud.toEnd": "до кінця {d}",
+    "hud.report": "Йдіть до автобуса № {no}",
+    "hud.reportHint": "Сідайте клавішею гри «сісти в машину». Відправлення з {stop} о {time}.",
+    "hud.goToBus": "Вийдіть і йдіть до автобуса № {no}, {name}: {dist}",
   },
   ach: {
     "first_trip": "Перший рейс",
