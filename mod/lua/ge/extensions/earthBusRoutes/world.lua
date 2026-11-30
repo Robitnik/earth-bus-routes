@@ -956,6 +956,58 @@ function M.drawBusTag(id, text)
   end)
 end
 
+-- ---- a bus that breaks down (plan 013 A) ------------------------------------------------------------------------------------
+-- Unverified in the game: map.objects' damage of the player's bus while driving normally (expected 0), the throttle_input value
+-- through the vehicle bridge, the vehicle-side extension busfault.lua.
+
+-- the configuration the vehicle was spawned with: a .pc path or the game's serialised table (as the game's "clone" uses it)
+function M.vehicleConfig(veh)
+  if not veh then return nil end
+  return quiet(function() return veh.partConfig end)
+end
+
+-- { damage = J the body took (beamstate.damage, sent by the vehicle every frame to map.objects), upZ = the up vector's z } or nil
+function M.vehicleHealth(id)
+  local mp = rawget(_G, 'map')
+  local o = mp and type(mp.objects) == 'table' and id and mp.objects[id]
+  if type(o) ~= 'table' then return nil end
+  local up = o.dirVecUp
+  return { damage = tonumber(o.damage), upZ = up and tonumber(up.z) or nil }
+end
+
+M.THROTTLE_KEYS = { 'throttle_input', 'throttle' }
+function M.watchThrottle(veh)
+  local b = rawget(_G, 'core_vehicleBridge')
+  if not (veh and b and b.registerValueChangeNotification) then return end
+  for _, k in ipairs(M.THROTTLE_KEYS) do try(b.registerValueChangeNotification, veh, k) end
+end
+
+-- the driver's throttle 0..1, nil when the vehicle never reported it
+function M.throttle(veh)
+  local b = rawget(_G, 'core_vehicleBridge')
+  if not (veh and b and b.getCachedVehicleData) then return nil end
+  for _, k in ipairs(M.THROTTLE_KEYS) do
+    local ok, v = pcall(function() return b.getCachedVehicleData(veh:getID(), k) end)
+    if ok and type(v) == 'number' then return v end
+  end
+  return nil
+end
+
+-- The fault in the bus (busfault.lua, vehicle side): 'engine' | 'tyre'. true when the command was sent.
+function M.busFault(veh, kind)
+  if not (veh and veh.queueLuaCommand) then return false end
+  return try(function()
+    veh:queueLuaCommand("extensions.load('earthBusRoutes_busfault') if earthBusRoutes_busfault then earthBusRoutes_busfault.fault(" ..
+      string.format('%q', tostring(kind)) .. ") end")
+    return true
+  end) == true
+end
+
+function M.busFaultClear(veh)
+  if not (veh and veh.queueLuaCommand) then return end
+  try(function() veh:queueLuaCommand('if earthBusRoutes_busfault then earthBusRoutes_busfault.clear() end') end)
+end
+
 -- ---- the HUD app and the menu page --------------------------------------------------------------------------------
 
 M.HUD_APP = 'EarthBusHud'
