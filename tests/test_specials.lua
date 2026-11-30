@@ -274,4 +274,74 @@ function T.the_charter_group_gets_off_at_the_end()
   assert(s.pay == 80)
 end
 
+-- ---- the group on a trip (trip.lua with t.group) -------------------------------------------------------------------------------
+
+local osm = require('earthBusRoutes/osm')
+local trip = require('earthBusRoutes/trip')
+
+-- the line 305 with only three of its stops: the first, one in the middle, the last
+local function threeStops()
+  local r = assert(osm.parseRoute(H.fixture('route_6964117')))
+  local n = #r.stops
+  local keep = { r.stops[1], r.stops[math.floor(n / 2)], r.stops[n] }
+  for i, st in ipairs(keep) do st.index = i end
+  r.stops = keep
+  return r
+end
+
+local function drive(t, r, onStop)
+  local along = 0
+  local function frame(speed, doors)
+    local lat, lon = geo.pointAt(r.path, r.cum, along)
+    along = along + speed * 0.1
+    trip.update(t, 0.1, { lat = lat, lon = lon, speed = speed, doorsOpen = doors, aLong = 0.3, aLat = 0.3 })
+  end
+  for i = 1, #r.stops do
+    while along < r.stops[i].along - 0.5 do frame(math.min(12, (r.stops[i].along - along) * 10 + 0.1), false) end
+    along = r.stops[i].along
+    for _ = 1, 30 do frame(0, false) end
+    local guard = 0
+    repeat frame(0, true) guard = guard + 1 until t.finished or (t.alightLeft <= 0 and t.boardLeft <= 0 and t.phase == 'atStop') or guard > 3000
+    if onStop then onStop(i) end
+    for _ = 1, 20 do frame(0, false) end
+    if t.finished then return end
+    for _ = 1, 30 do frame(3, false) end
+  end
+  for _ = 1, 100 do if t.finished then return end frame(0, true) end
+end
+
+function T.a_tour_group_rides_the_whole_way_and_looks_round_at_the_visit()
+  local r = threeStops()
+  local g = specials.group({ board = { [1] = 10, [2] = 10 }, dest = { [1] = 2, [2] = 3 }, visit = { [2] = 1200 }, size = 10, last = 3 })
+  local tr = specials.timetable(r, 9 * 3600, g)
+  local t = trip.new({ route = r, trips = { tr }, entry = { trip = tr, at = tr.start + tr.dep[1] }, startIndex = 1, day = 2, clock = 9 * 3600,
+    opts = { events = false, transfers = false, tickets = true }, vehicle = { bus = true, seats = 50, standing = 0 }, group = g,
+    weights = specials.WEIGHTS.tour })
+  assert(t.tickets == false, 'a group sells no tickets')
+  local clockAt2
+  drive(t, r, function(i) if i == 2 then clockAt2 = t.clock end end)
+  assert(t.finished, 'the tour ends')
+  assert(t.boarded == 20 and t.alighted == 20, 'ten on, off and on at the visit, off at the end: ' .. t.boarded .. '/' .. t.alighted)
+  assert(g.seen and g.seen[2], 'the visit happened')
+  assert(clockAt2 - tr.start >= 1200, 'the clock moved on by the visit')
+  assert(t.score.weights == specials.WEIGHTS.tour)
+  local res = trip.result(t)
+  local sum = 0
+  for k, w in pairs(specials.WEIGHTS.tour) do sum = sum + w * res.parts[k] end
+  assert(math.abs(res.points - sum) <= 1, 'the tour weighs comfort more')
+end
+
+function T.a_school_run_after_the_bell_gets_a_note()
+  local r = threeStops()
+  local g = school.group({ dir = 'morning', total = 7, bell = 9 * 3600 + 60, stops = { { kids = 3 }, { kids = 4 }, { kids = 7, school = true } } })
+  local tr = specials.timetable(r, 9 * 3600, g)
+  local t = trip.new({ route = r, trips = { tr }, entry = { trip = tr, at = tr.start + tr.dep[1] }, startIndex = 1, day = 2, clock = 9 * 3600,
+    opts = { events = false, transfers = false }, vehicle = { bus = true }, group = g, weights = specials.WEIGHTS.school })
+  drive(t, r)
+  assert(t.finished and t.boarded == 7 and t.alighted == 7, t.boarded)
+  local late = false
+  for _, n in ipairs(t.score.notes) do if n.text == 'Late for school' then late = true assert(n.points < 0) end end
+  assert(late, 'the bus came after the bell')
+end
+
 return T
