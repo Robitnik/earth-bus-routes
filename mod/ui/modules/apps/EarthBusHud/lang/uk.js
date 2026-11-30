@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), uk.
 export default {
   text: {
+    "hud.sp.tour": "Оглядова екскурсія",
+    "hud.sp.school": "Шкільний рейс",
+    "hud.sp.charter": "Замовлення",
+    "hud.sp.group": "у групі: {n}",
+    "hud.sp.visit": "Група оглядає {name} ({min} хв)",
+    "hud.sp.bell": "Дзвоник {time}",
+    "hud.sp.due": "Прибути до {time}",
+    "hud.sp.wiki": "Текст: Вікіпедія, CC BY-SA 4.0",
+    "hud.sp.osm": "Дані: © OpenStreetMap",
+    "note.Late for school": "Запізнення до школи",
     "hud.idle.plate": "Автобус",
     "hud.idle.text": "Рейсу немає. Ctrl+Shift+B: обрати маршрут.",
     "hud.armed": "Їдьте до початку",

@@ -102,6 +102,20 @@
         <span v-if="d.shift.lateStart > 60" class="late">{{ tr("hud.lateStart", { min: Math.ceil(d.shift.lateStart / 60) }) }}</span>
         <span class="muted end">{{ tr("hud.shiftEnds", { time: hm(d.shift.endsIn) }) }}</span>
       </div>
+      <!-- a special trip (plan 014): the tour guide's words (with their source), the visit, the school bell, the charter's due time -->
+      <div v-if="d.special" class="special" :class="d.special.kind">
+        <div v-if="d.special.say" class="guide" role="status">
+          <b>{{ d.special.say.name }}</b><span>{{ d.special.say.text }}</span>
+          <small>{{ tr(d.special.say.credit === "wikipedia" ? "hud.sp.wiki" : "hud.sp.osm") }}</small>
+        </div>
+        <div v-else class="sp-line">
+          <b>{{ tr("hud.sp." + d.special.kind) }}</b>
+          <span class="muted">{{ tr("hud.sp.group", { n: d.special.group }) }}</span>
+          <span v-if="d.special.visit">{{ tr("hud.sp.visit", { name: d.special.visit.name, min: d.special.visit.min }) }}</span>
+          <span v-if="d.special.bell" class="end">{{ tr("hud.sp.bell", { time: d.special.bell }) }}</span>
+          <span v-if="d.special.due" class="end">{{ tr("hud.sp.due", { time: d.special.due }) }}</span>
+        </div>
+      </div>
       <!-- the dispatcher on the radio: a short message that goes by itself, else what the bus is waiting for -->
       <transition name="note">
         <div v-if="radio" class="radio" :class="radio.kind" :key="radio.key" role="status">
@@ -499,6 +513,10 @@ onMounted(() => {
 .armed-dist.late, .shiftbar .late, .armed-hint .late { color: var(--late); }
 .shiftbar { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 0 4px; font-size: 13px; color: var(--ink);
   b { font-weight: 800; } .muted { color: var(--muted); } .end { margin-left: auto; } }
+.special { padding: 0 4px; font-size: 13px; color: var(--ink);
+  .sp-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; b { font-weight: 800; } .muted { color: var(--muted); } .end { margin-left: auto; } }
+  .guide { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.07);
+    border-left: 3px solid var(--line); b { font-weight: 800; } span { line-height: 1.3; } small { color: var(--muted); font-size: 11px; } } }
 .idle.done .grade { flex: none; font-size: 30px; font-weight: 800; color: var(--line); }
 
 // ---- destination blind

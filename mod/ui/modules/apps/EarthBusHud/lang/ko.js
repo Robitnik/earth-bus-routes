@@ -1,6 +1,16 @@
 // The HUD's texts, ko: see en.js.
 export default {
   text: {
+    "hud.sp.tour": "관광 투어",
+    "hud.sp.school": "통학 버스",
+    "hud.sp.charter": "전세",
+    "hud.sp.group": "일행 {n}명",
+    "hud.sp.visit": "일행이 {name} 관람 중 ({min}분)",
+    "hud.sp.bell": "종 {time}",
+    "hud.sp.due": "{time}까지 도착",
+    "hud.sp.wiki": "설명: Wikipedia, CC BY-SA 4.0",
+    "hud.sp.osm": "데이터: © OpenStreetMap",
+    "note.Late for school": "등교 지각",
     "hud.idle.plate": "버스",
     "hud.idle.text": "운행 없음. Ctrl+Shift+B를 눌러 노선을 고르세요.",
     "hud.armed": "시작점까지 운전",

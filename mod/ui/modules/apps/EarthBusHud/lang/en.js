@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), en.
 export default {
   text: {
+    "hud.sp.tour": "Sightseeing tour",
+    "hud.sp.school": "School run",
+    "hud.sp.charter": "Charter",
+    "hud.sp.group": "{n} in the group",
+    "hud.sp.visit": "The group looks round {name} ({min} min)",
+    "hud.sp.bell": "Bell {time}",
+    "hud.sp.due": "Due {time}",
+    "hud.sp.wiki": "Text: Wikipedia, CC BY-SA 4.0",
+    "hud.sp.osm": "Data: © OpenStreetMap",
+    "note.Late for school": "Late for school",
     "hud.idle.plate": "Bus",
     "hud.idle.text": "No trip. Press Ctrl+Shift+B to pick a route.",
     "hud.armed": "Drive to the start",

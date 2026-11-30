@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), zh_Hans.
 export default {
   text: {
+    "hud.sp.tour": "观光游",
+    "hud.sp.school": "校车",
+    "hud.sp.charter": "包车",
+    "hud.sp.group": "团体 {n} 人",
+    "hud.sp.visit": "团队正在参观 {name}（{min} 分钟）",
+    "hud.sp.bell": "上课铃 {time}",
+    "hud.sp.due": "{time} 前到达",
+    "hud.sp.wiki": "介绍：维基百科，CC BY-SA 4.0",
+    "hud.sp.osm": "数据：© OpenStreetMap",
+    "note.Late for school": "上学迟到",
     "hud.idle.plate": "公交",
     "hud.idle.text": "无行程。按 Ctrl+Shift+B 选择线路。",
     "hud.armed": "开往起点",
