@@ -140,7 +140,7 @@
                   <span v-else class="flow">
                     <span v-if="d.atStop && d.atStop.alightLeft > 0">{{ tr("hud.gettingOff", { n: d.atStop.alightLeft }) }}</span>
                     <span v-if="d.atStop && d.atStop.boardLeft > 0">{{ tr("hud.boarding", { n: d.atStop.boardLeft }) }}</span>
-                    <span v-if="d.atStop && d.atStop.alightLeft <= 0 && d.atStop.boardLeft <= 0 && !d.hold">{{ tr("hud.closeDoors") }}</span>
+                    <span v-if="d.atStop && d.atStop.alightLeft <= 0 && d.atStop.boardLeft <= 0 && !d.atStop.specialLeft && !d.hold">{{ tr("hud.closeDoors") }}</span>
                     <span v-if="signalHint" class="hint">{{ signalHint }}</span>
                   </span>
                 </template>
@@ -150,6 +150,12 @@
                   <span v-if="d.requested" class="request">{{ tr("hud.stopRequested") }}</span>
                   <span v-else-if="d.waitingNext > 0" class="waiting">{{ tr("hud.waiting", { n: d.waitingNext }) }}</span>
                 </template>
+              </div>
+              <!-- plan 011: who needs more than an open door (a wheelchair, a pram, a bicycle) and what they need -->
+              <div v-if="specials.length" class="specials">
+                <span v-for="(x, k) in specials" :key="k" class="sp" :class="x.cls">
+                  <span class="sp-icon" aria-hidden="true">{{ x.icon }}</span>{{ x.text }}
+                </span>
               </div>
               <div v-if="!atStop" class="approach" role="progressbar" :aria-valuenow="Math.round(approach * 100)">
                 <i :style="{ width: approach * 100 + '%' }"></i>
@@ -282,6 +288,25 @@ const radio = computed(() => {
   return null
 })
 const noteText = t => (TEXT[lang.value] && TEXT[lang.value]["note." + t]) || TEXT.en["note." + t] || t
+
+// plan 011: the special passengers of the next stop (trip.lua: d.special) as icon + a few words: before the stop who waits, at it
+// what they need (kneel the bus, open the doors, no room) or how long they still take
+const SP_ICON = { wheelchair: "♿", pram: "👶", bike: "🚲" }
+const specials = computed(() => {
+  const v = d.value
+  if (!v || !Array.isArray(v.special)) return []
+  const here = v.phase === "atStop"
+  return v.special.filter(x => x.state !== "aboard").map(x => {
+    let text, cls = ""
+    if (!here) text = tr("hud.sp.waits." + x.kind)
+    else if (x.need === "kneel") { text = tr("hud.sp.kneel"); cls = "ask" }
+    else if (x.need === "doors") { text = tr("hud.sp.doors"); cls = "ask" }
+    else if (x.need === "room") { text = tr("hud.sp.room"); cls = "late" }
+    else if (x.state === "boarding" && x.left != null) text = tr("hud.sp.boarding", { s: x.left })
+    else text = tr("hud.sp.waits." + x.kind)
+    return { icon: SP_ICON[x.kind] || "•", text, cls }
+  })
+})
 
 // ---- achievements (the same titles as the menu's ach.<id>; a title the lists do not know falls back to the English one Lua sends)
 const achName = a => (PACKS[lang.value] && PACKS[lang.value].ach && PACKS[lang.value].ach[a.id]) || (PACKS.en.ach[a.id]) || a.name || a.id
@@ -655,6 +680,14 @@ onMounted(() => {
   .flow { display: flex; gap: 12px; color: var(--ink); }
   .request { color: var(--led); font-weight: 600; }
   .waiting { color: var(--ink); }
+}
+.specials {
+  display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; font-size: 13px;
+  .sp { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 5px; border-radius: 99px;
+    background: rgba(109, 184, 255, 0.14); color: var(--ink); font-weight: 600; }
+  .sp.ask { background: rgba(255, 200, 60, 0.18); color: var(--led); }
+  .sp.late { background: rgba(255, 135, 90, 0.18); color: var(--late); }
+  .sp-icon { font-size: 14px; }
 }
 .ghost {
   display: flex;

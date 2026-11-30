@@ -36,6 +36,8 @@
             :title="s.voice.supported ? t('voice.hint') : t('voice.needsService')" :aria-label="t('voice')"
             :options="[{ value: 'on', label: t('voice.on') }, { value: 'off', label: t('voice.off') }]"
             @pick="v => call('uiVoice', v)" />
+          <Pick v-if="s && s.pax" icon="👥" :label="paxLabel" :title="t('pax.hint')" :aria-label="t('pax')" :options="paxOptions"
+            @pick="v => call('uiPassengers', v)" />
           <Pick icon="🌐" :value="isAuto() ? 'auto' : lang" :title="t('lang')" :aria-label="t('lang')" :options="langOptions" @pick="pickLang" />
           <button class="btn ghost" @click="close">{{ t("close") }}</button>
         </div>
@@ -503,6 +505,13 @@ const tellLua = () => call("uiLang", isAuto() ? "auto" : lang.value)
 const pickLang = v => { if (v === "auto") resetLang(); else setLang(v); tellLua() }
 const langName = computed(() => (LANGS.find(l => l.code === lang.value) || LANGS[0]).name)
 const langOptions = computed(() => [{ value: "auto", label: t("lang.auto") + " · " + langName.value }].concat(LANGS.map(l => ({ value: l.code, label: l.name }))))
+// plan 011: the passengers' three switches (people at the stops, wheelchairs / prams / bicycles, the cabin's sounds), one list
+const PAX = ["crowd", "special", "sounds"]
+const paxOptions = computed(() => PAX.map(k => ({ value: k, label: t("pax." + k), on: !!(s.value && s.value.pax && s.value.pax[k]) })))
+const paxLabel = computed(() => {
+  const n = s.value && s.value.pax ? s.value.pax.count : 3
+  return n >= 3 ? t("pax.all") : n <= 0 ? t("pax.none") : t("pax.some", { n })
+})
 
 const events = useEvents()
 events.on("EarthBusRoutesState", m => { syncLang(); onState(m) })
