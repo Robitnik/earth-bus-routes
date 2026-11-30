@@ -92,7 +92,7 @@ def main():
     git("add", "-A")
     status = git("status", "--porcelain").stdout.strip()
     if status:
-        git("commit", "-m", f"Data service {version}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
+        git("commit", "-m", f"Data service {version}\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>")
     git("push", "-u", "origin", "main")
     tag = f"v{version}"
     code, rel = call("GET", f"{API}/repos/{OWNER}/{REPO}/releases/tags/{tag}", tok)
