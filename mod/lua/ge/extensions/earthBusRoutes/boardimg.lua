@@ -1,5 +1,5 @@
 -- The pictures of the stop boards (plan 015): a dot-matrix font, a small palette canvas, the electronic departure board and the paper
--- timetable drawn into it, and a PNG writer (8-bit palette, stored deflate blocks). Pure Lua with no game calls, so the tests run it
+-- timetable drawn into it, and a PNG writer (8-bit RGB, stored deflate blocks). Pure Lua with no game calls, so the tests run it
 -- under lupa and the game (LuaJIT) runs the same code. The game cannot draw text into a texture and a web view is only for vehicle
 -- screens (docs/new/015), so the board's face is made here and written as a file that a Material shows.
 --
@@ -377,20 +377,19 @@ local function zlibStored(raw)
   return out
 end
 
--- rows: function(y) -> the row's w bytes as a string (y = 1 .. h); palette: { {r, g, b} ... }
+-- rows: function(y) -> the row's w palette indexes as a string (y = 1 .. h). Written as 8-bit RGB: every loader reads it (a palette
+-- PNG is not certain to load as a texture in the game), and the expansion is one string.gsub a row, in C.
 function M.encodePng(w, h, palette, rows)
+  local map = {}
+  for i, c in ipairs(palette) do map[string.char(i - 1)] = string.char(c[1], c[2], c[3]) end
   local raw = {}
-  for y = 1, h do raw[#raw + 1] = '\0' .. rows(y) end
+  for y = 1, h do raw[#raw + 1] = '\0' .. (rows(y):gsub('.', map)) end
   local data = table.concat(raw)
   local a, b = adler(data, 1, 0)
   local z = zlibStored(data)
   z[#z + 1] = be32(b * 65536 + a)
-  local plte = {}
-  for i, c in ipairs(palette) do plte[i] = string.char(c[1], c[2], c[3]) end
-  local ihdr = be32(w) .. be32(h) .. string.char(8, 3, 0, 0, 0)
-  -- the IDAT chunk made from its pieces (its crc runs over them without joining them first)
-  local idat = table.concat(z)
-  return table.concat({ '\137PNG\r\n\26\n', chunk('IHDR', ihdr), chunk('PLTE', table.concat(plte)), chunk('IDAT', idat), chunk('IEND', '') })
+  local ihdr = be32(w) .. be32(h) .. string.char(8, 2, 0, 0, 0)
+  return table.concat({ '\137PNG\r\n\26\n', chunk('IHDR', ihdr), chunk('IDAT', table.concat(z)), chunk('IEND', '') })
 end
 
 -- the canvas as PNG bytes
