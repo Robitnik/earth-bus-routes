@@ -2464,7 +2464,7 @@ def post_overpass(url, query):
     return body.decode("utf-8")
 
 
-def fetch_upstream(query, mirrors=None, sender=None, sleep=time.sleep, clock=time.monotonic, rounds=2):
+def fetch_upstream(query, mirrors=None, sender=None, sleep=time.sleep, clock=time.monotonic, rounds=2, budget=None):
     """The answer's text from the first mirror that gives a good one; raises RuntimeError with every failure when none."""
     global _last_call
     mirrors = mirrors or MIRRORS
@@ -2472,7 +2472,7 @@ def fetch_upstream(query, mirrors=None, sender=None, sleep=time.sleep, clock=tim
     errors = []
     token = ACTIVITY.begin("overpass", label_of(getattr(CURRENT, "label", "")))
     try:
-        return _fetch_upstream(query, mirrors, sender, sleep, clock, rounds, errors, token)
+        return _fetch_upstream(query, mirrors, sender, sleep, clock, rounds, errors, token, budget)
     finally:
         ACTIVITY.end(token)
 
@@ -2487,9 +2487,9 @@ def _wait_turn(deadline, clock):
             raise RuntimeError(f"the public servers were busy for {BUDGET_S} s (still in the queue)")
 
 
-def _fetch_upstream(query, mirrors, sender, sleep, clock, rounds, errors, token):
+def _fetch_upstream(query, mirrors, sender, sleep, clock, rounds, errors, token, budget=None):
     global _last_call
-    deadline = clock() + BUDGET_S
+    deadline = clock() + (budget or BUDGET_S)       # (a caller with a way round may give it less: /v1/pois)
     _wait_turn(deadline, clock)
     try:
         for n, url in enumerate(mirrors * rounds):
@@ -2498,7 +2498,7 @@ def _fetch_upstream(query, mirrors, sender, sleep, clock, rounds, errors, token)
                 raise Abandoned("nobody waits for it any more")
             left = deadline - clock()
             if left < 5:
-                errors.append(f"the {BUDGET_S} s limit")
+                errors.append(f"the {budget or BUDGET_S} s limit")
                 break
             CURRENT.attempt_timeout = min(TIMEOUT_S, left)
             ACTIVITY.update(token, state="running", mirror=n % len(mirrors) + 1, of=len(mirrors))
@@ -4094,12 +4094,266 @@ def wiki_summary(service, wl, s, getter=None):
     return text
 
 
+# ---- when Overpass does not answer: the sights from Wikidata, the schools and venues from Photon ---------------------------------
+# The public Overpass servers are often overloaded for minutes or hours (2026-11-30: every mirror 502 or timed out for a tiny query).
+# Then /v1/pois takes the sights from Wikipedia and Wikidata (the articles of the country's Wikipedia with a place within 10 km,
+# MediaWiki's geosearch; which of them are sights of the classes a tour ranks, one SPARQL over those articles: a query round a point
+# with wikibase:around took 15-30 s and more in a city, 2026-11-30) and the schools and venues from Photon's reverse
+# geocoder (OpenStreetMap data too). Such an answer is kept a day only, so the map's own data replaces it as soon as Overpass is back.
+POIS_OVERPASS_S = 45              # Overpass gets this much of the request's BUDGET_S; the way round has the rest
+POIS_OVERPASS_REST_S = 300        # after Overpass failed a pois request: it is not asked for one again for this long
+POIS_FALLBACK_TTL_S = 86400
+WIKI_GEO_M = 10000                # Wikipedia's geosearch takes at most this radius ...
+WIKI_GEO_MAX = 500                # ... and this many articles (nearest first)
+WIKI_GEO_TRIES, WIKI_GEO_AGAIN_S = 3, 2.0
+WIKIDATA_SPARQL = "https://query.wikidata.org/sparql"
+WIKIDATA_TIMEOUT_S = 30
+PHOTON_REVERSE = "https://photon.komoot.io/reverse"
+PHOTON_REVERSE_TIMEOUT_S = 12
+_pois_state = {"overpass_down_until": 0.0}
+# Wikidata class -> the kind of sight (sight_kind's kinds). A palace (Q16560: a town palace, "palác") and a fortification (Q57821: any
+# wall or bunker) are no "zámek" / castle for the guide (2026-11-30, Praha: 44 palaces, a guard house "hrad")
+WD_CLASSES = {
+    "Q23413": "castle", "Q57831": "castle", "Q751876": "palace", "Q879050": "palace", "Q16560": "sight", "Q57821": "sight",
+    "Q17715832": "ruins", "Q109607": "ruins", "Q44613": "monastery", "Q33506": "museum", "Q207694": "museum",
+    "Q16970": "church", "Q108325": "church", "Q2977": "church", "Q4989906": "memorial", "Q5003624": "memorial",
+    "Q1440300": "viewpoint", "Q8502": "peak", "Q207326": "peak", "Q54050": "peak", "Q570116": "sight", "Q12518": "sight",
+    "Q43501": "sight",
+}
+# Photon's osm_tag filters per kind of venue (and the schools)
+PHOTON_KINDS = {
+    "school": ["amenity:school"], "church": ["amenity:place_of_worship"],
+    "hall": ["amenity:events_venue", "amenity:community_centre", "amenity:restaurant"], "stadium": ["leisure:stadium"],
+    "station": ["railway:station", "railway:halt"], "hotel": ["tourism:hotel"],
+}
+
+
+def wiki_geosearch_url(wl, lat, lon):
+    """The articles of the country's Wikipedia with a place within WIKI_GEO_M of a point, nearest first (MediaWiki's geosearch)."""
+    return f"https://{wl}.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "list": "geosearch", "gscoord": f"{lat:.5f}|{lon:.5f}", "gsradius": WIKI_GEO_M, "gslimit": WIKI_GEO_MAX,
+        "format": "json"})
+
+
+def wiki_geo_get(url):
+    return json.loads(wiki_get(url))
+
+
+def article_iri(wl, title):
+    """The IRI Wikidata keeps for an article (MediaWiki's wfUrlencode: these characters stay as they are)."""
+    return f"https://{wl}.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"), safe=";@$!*(),/~:")
+
+
+def wikidata_query(wl, titles):
+    """The SPARQL that finds which of these articles are sights (of WD_CLASSES): one row per item and class."""
+    arts = " ".join("<" + article_iri(wl, t) + ">" for t in titles)
+    classes = " ".join("wd:" + q for q in WD_CLASSES)
+    return ("SELECT ?article ?item ?class ?herit ?inception ?ele WHERE { VALUES ?article { %s } ?article schema:about ?item ."
+            " VALUES ?class { %s } ?item wdt:P31 ?class . OPTIONAL { ?item wdt:P1435 ?herit . }"
+            " OPTIONAL { ?item wdt:P571 ?inception . } OPTIONAL { ?item wdt:P2044 ?ele . } }") % (arts, classes)
+
+
+def sparql_post(query):
+    req = urllib.request.Request(WIKIDATA_SPARQL, data=urllib.parse.urlencode({"query": query}).encode(),
+                                 headers={"User-Agent": UA, "Accept": "application/sparql-results+json"})
+    with urllib.request.urlopen(req, timeout=WIKIDATA_TIMEOUT_S) as r:
+        return json.loads(r.read(MAX_BYTES).decode("utf-8"))
+
+
+def wikidata_sights(geo, data, lat, lon, wl):
+    """The sights (as slim_pois gives them) of the geosearch answer `geo` and the SPARQL answer `data`: one per item, its kind
+    (a château that is a castle too: a palace), named as its article (without the "(town)" of a title), best first."""
+    pages = {}
+    for p in ((geo or {}).get("query") or {}).get("geosearch") or []:
+        if p.get("title") and p.get("lat") is not None and p.get("lon") is not None:
+            pages[p["title"]] = (p["lat"], p["lon"])
+    items = {}
+    for row in (data or {}).get("results", {}).get("bindings", []):
+        v = {k: (row.get(k) or {}).get("value") for k in ("article", "item", "class", "herit", "inception", "ele")}
+        q = (v["item"] or "").rsplit("/", 1)[-1]
+        kind = WD_CLASSES.get((v["class"] or "").rsplit("/", 1)[-1])
+        title = urllib.parse.unquote((v["article"] or "").rsplit("/wiki/", 1)[-1]).replace("_", " ")
+        if not (re.match(r"^Q\d+$", q) and kind and title in pages):
+            continue
+        it = items.get(q)
+        if not it:
+            la, lo = pages[title]
+            name = re.sub(r"\s*\([^()]*\)$", "", title).strip() or title
+            it = items[q] = {"id": q, "name": name, "lat": round(la, 6), "lon": round(lo, 6), "wd": q, "wp": wl + ":" + title,
+                             "dist": int(_dist_m(lat, lon, la, lo)), "kinds": set()}
+        it["kinds"].add(kind)
+        if q and (v["class"] or "").endswith("/Q751876"):
+            it["chateau"] = True
+        if v["herit"]:
+            it["heritage"] = True
+        y = year_of(v["inception"])
+        if y and "year" not in it:
+            it["year"] = y
+        e = _ele(v["ele"]) if v["ele"] else None
+        if e and "ele" not in it:
+            it["ele"] = e
+    out = []
+    for it in items.values():
+        kinds = it.pop("kinds")
+        it["kind"] = max(kinds, key=lambda k: SIGHT_RANK[k])
+        base = SIGHT_RANK[it["kind"]]
+        if it.pop("chateau", False):
+            # a château is often a castle in Wikidata too, and the other way round (Pražský hrad): its name says which it is
+            castleWord = _fold_word(((TOUR_WORDS.get(wl) or {}).get("kind") or {}).get("castle") or "")
+            it["kind"] = "castle" if castleWord and castleWord in fold(it["name"]) else "palace"
+        rank = base + 3 + 2 + (2 if it.get("heritage") else 0)
+        if it["kind"] != "peak":
+            it.pop("ele", None)
+        elif (it.get("ele") or 0) >= 1000:
+            rank += 1
+        it["rank"] = rank
+        out.append(it)
+    out.sort(key=lambda s: (-s["rank"], s["dist"], s["id"]))
+    return out[:POIS_SIGHTS_MAX]
+
+
+def wikipedia_sights(lat, lon, wl, geo_get=None, sparql=None, sleep=time.sleep):
+    """The sights round a point from Wikipedia's geosearch and Wikidata's classes (two requests, a few seconds). The search is
+    asked once more after a short wait when it says it is too busy (2026-11-30: "cirrussearch-too-busy-error", fine a moment later)."""
+    geo = None
+    for n in range(WIKI_GEO_TRIES):
+        geo = (geo_get or wiki_geo_get)(wiki_geosearch_url(wl, lat, lon))
+        if isinstance((geo or {}).get("query"), dict):
+            break
+        if n + 1 < WIKI_GEO_TRIES:
+            sleep(WIKI_GEO_AGAIN_S)
+    if not isinstance((geo or {}).get("query"), dict):          # (an error of the API comes as HTTP 200: never kept as "nothing here")
+        raise RuntimeError("wikipedia geosearch: " + str(((geo or {}).get("error") or {}).get("code") or "no answer"))
+    titles = [p["title"] for p in ((geo or {}).get("query") or {}).get("geosearch") or [] if p.get("title")]
+    if not titles:
+        return []
+    return wikidata_sights(geo, (sparql or sparql_post)(wikidata_query(wl, titles)), lat, lon, wl)
+
+
+def photon_reverse_url(lat, lon, tags, km, limit):
+    qs = urllib.parse.urlencode([("lat", f"{lat:.5f}"), ("lon", f"{lon:.5f}"), ("radius", int(km)), ("limit", int(limit))] +
+                                [("osm_tag", t) for t in tags])
+    return f"{PHOTON_REVERSE}?{qs}"
+
+
+def photon_reverse_get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=PHOTON_REVERSE_TIMEOUT_S) as r:
+        return json.loads(r.read(MAX_BYTES).decode("utf-8"))
+
+
+def photon_places(data, lat, lon, kind):
+    """[{id, name, lat, lon, kind, dist}] of a Photon reverse answer, nearest first, each place once."""
+    out, seen = [], set()
+    for f in (data or {}).get("features", []):
+        pr = f.get("properties") or {}
+        try:
+            lo, la = f["geometry"]["coordinates"][:2]
+        except (KeyError, TypeError, ValueError):
+            continue
+        name = (pr.get("name") or "").strip()
+        if not name or (kind == "station" and pr.get("osm_value") == "station" and pr.get("osm_key") != "railway"):
+            continue
+        pid = f"{str(pr.get('osm_type') or 'N')[:1].lower()}{pr.get('osm_id')}"
+        if pid in seen:
+            continue
+        seen.add(pid)
+        out.append({"id": pid, "name": name, "lat": round(la, 6), "lon": round(lo, 6), "kind": kind, "dist": int(_dist_m(lat, lon, la, lo))})
+    out.sort(key=lambda s: (s["dist"], s["id"]))
+    return out
+
+
+def pois_fallback(lat, lon, wl, deadline, sparql=None, reverse=None, clock=time.monotonic, geo_get=None):
+    """(answer as slim_pois gives it + "source", complete): Wikidata for the sights, Photon for the schools and venues, asked side by
+    side (at most three requests at once) until `deadline`. RuntimeError when nothing came at all."""
+    global _photon_down_until
+    reverse = reverse or photon_reverse_get
+    jobs = {}
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=3)
+    try:
+        jobs["sights"] = pool.submit(wikipedia_sights, lat, lon, wl, geo_get, sparql)
+        photon_ok = reverse is not photon_reverse_get or time.monotonic() >= _photon_down_until
+        if photon_ok:
+            for kind, tags in PHOTON_KINDS.items():
+                km = SCHOOLS_M / 1000 if kind == "school" else VENUES_M / 1000
+                limit = POIS_SCHOOLS_MAX if kind == "school" else POIS_VENUES_MAX
+                jobs[kind] = pool.submit(reverse, photon_reverse_url(lat, lon, tags, km, limit))
+        concurrent.futures.wait(list(jobs.values()), timeout=max(1.0, deadline - clock()))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    out = {"sights": [], "schools": [], "venues": {}, "source": {"sights": "wikipedia", "schools": "photon", "venues": "photon"}}
+    errors, got = [], 0
+    for key, fut in jobs.items():
+        if not fut.done() or fut.cancelled():
+            errors.append(f"{key}: no answer in time")
+            continue
+        try:
+            data = fut.result()
+        except Exception as e:                     # (any failure of one source leaves the others)
+            errors.append(f"{key}: {type(e).__name__} {str(e)[:80]}")
+            if key != "sights" and reverse is photon_reverse_get:
+                _photon_down_until = time.monotonic() + PHOTON_COOLDOWN_S
+            continue
+        got += 1
+        if key == "sights":
+            out["sights"] = data
+        elif key == "school":
+            out["schools"] = photon_places(data, lat, lon, "school")[:POIS_SCHOOLS_MAX]
+        else:
+            places = photon_places(data, lat, lon, key)[:POIS_VENUES_MAX]
+            if places:
+                out["venues"][key] = places
+    if not photon_ok:
+        errors.append("photon: resting after a failure")
+    if got == 0:
+        raise RuntimeError("the way round Overpass failed too: " + "; ".join(errors[:4]))
+    if errors:
+        say("pois fallback: " + "; ".join(errors[:6]))
+    return out, not errors
+
+
+def pois_base(service, lat, lon, lang, clock=time.monotonic):
+    """(text of slim_pois' answer with "source", cached): Overpass's (kept a week), else the way round it (kept a day)."""
+    c = POIS_CELL_DEG
+    slat, slon = round(round(lat / c) * c, 4), round(round(lon / c) * c, 4)
+    key = pois_key(lat, lon)
+    start = clock()
+    text, age = service.cache.get(key)
+    if text is not None and age is not None and age < service.ttl:
+        return text, True
+    wl = wiki_lang(lang) or "en"
+    fkey = "pois1fb_" + wl + key[len("pois1"):]
+    ftext, fage = service.cache.get(fkey)
+    if ftext is not None and fage is not None and fage < POIS_FALLBACK_TTL_S:
+        return ftext, True
+    resting = time.monotonic() < _pois_state["overpass_down_until"]
+    if resting and text is not None:
+        return text, True                          # (an old copy of the map's answer while Overpass rests)
+    if not resting:
+        up = (lambda q: fetch_upstream(q, budget=POIS_OVERPASS_S)) if service.upstream is fetch_upstream else None
+        try:
+            return service.get(key, pois_query(slat, slon), post=lambda t: slim_pois(t, slat, slon), upstream=up)
+        except Abandoned:
+            raise
+        except RuntimeError as e:
+            _pois_state["overpass_down_until"] = time.monotonic() + POIS_OVERPASS_REST_S
+            say(f"pois: Overpass failed ({str(e)[:120]}): Wikidata and Photon instead")
+    wanted = getattr(CURRENT, "wanted", None)
+    if wanted and not wanted():
+        raise Abandoned("nobody waits for it any more")
+    getters = getattr(service, "pois_getters", None) or {}
+    out, complete = pois_fallback(slat, slon, wl, start + BUDGET_S, sparql=getters.get("sparql"), reverse=getters.get("reverse"),
+                                  clock=clock, geo_get=getters.get("geo"))
+    ftext = json.dumps(out, separators=(",", ":"), ensure_ascii=False)
+    if complete:
+        service.cache.put(fkey, ftext)
+    return ftext, False
+
+
 def find_pois(service, lat, lon, lang, clock=time.monotonic):
     """(text, cached): the sights (each with the guide's text `say` and its `credit`), schools and venues round a point. The
     Wikipedia summaries of the best sights near the point are asked within WIKI_BUDGET_S, only while the game waits."""
-    c = POIS_CELL_DEG
-    slat, slon = round(round(lat / c) * c, 4), round(round(lon / c) * c, 4)
-    text, cached = service.get(pois_key(lat, lon), pois_query(slat, slon), post=lambda t: slim_pois(t, slat, slon))
+    text, cached = pois_base(service, lat, lon, lang)
     d = json.loads(text)
     sights = d.get("sights") or []
     for s in sights:
@@ -4127,11 +4381,13 @@ def find_pois(service, lat, lon, lang, clock=time.monotonic):
             if ex:
                 s["extract"] = ex
                 got += 1
+    src = d.get("source") or {"sights": "overpass", "schools": "overpass", "venues": "overpass"}
+    fromMap = src.get("sights") == "overpass"
     for s in sights:
         ex = s.pop("extract", None)
         s["say"] = tour_text(lang, s, ex)
-        s["credit"] = "wikipedia" if ex else "osm"
-    out = {"sights": sights, "schools": d.get("schools") or [], "venues": d.get("venues") or {}, "lang": lang,
+        s["credit"] = "wikipedia" if ex else ("osm" if fromMap else "wikidata")      # (Wikidata's facts are CC0: nothing to credit)
+    out = {"sights": sights, "schools": d.get("schools") or [], "venues": d.get("venues") or {}, "lang": lang, "source": src,
            "wiki": {"lang": wl, "asked": asked, "got": got, "down": down}}
     return json.dumps(out, separators=(",", ":"), ensure_ascii=False), cached
 

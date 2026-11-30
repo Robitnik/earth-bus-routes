@@ -107,7 +107,7 @@
       <div v-if="d.special" class="special" :class="d.special.kind">
         <div v-if="d.special.say" class="guide" role="status">
           <b>{{ d.special.say.name }}</b><span>{{ d.special.say.text }}</span>
-          <small>{{ tr(d.special.say.credit === "wikipedia" ? "hud.sp.wiki" : "hud.sp.osm") }}</small>
+          <small v-if="d.special.say.credit !== 'wikidata'">{{ tr(d.special.say.credit === "wikipedia" ? "hud.sp.wiki" : "hud.sp.osm") }}</small>
         </div>
         <div v-else class="sp-line">
           <b>{{ tr("hud.sp." + d.special.kind) }}</b>

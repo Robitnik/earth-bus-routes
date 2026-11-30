@@ -85,6 +85,21 @@
   див. примітку нижче. Вікіпедію живцем не питав (запит не дійшов до неї). Логіка текстів перевірена лише тестами з підставними відповідями.
 - Українська та інші переклади — мої, без носія.
 
+## Доповнення 2026-11-30: коли Overpass лежить
+- Живий запит: усі дзеркала Overpass віддавали 502 / тайм-аут навіть на крихітний запит (о 16:4x відповів лише private.coffee).
+- Тепер `/v1/pois` дає Overpass лише 45 с (`fetch_upstream(budget=)`), після невдачі 5 хв його не питає, а бере:
+  - **пам'ятки** — статті Вікіпедії мови країни в радіусі 10 км (MediaWiki `list=geosearch`, до 500) + один SPARQL Wikidata по цих
+    статтях (`VALUES ?article`, класи замок / замок-шато / садиба / руїни / монастир / музей / храм / каплиця / собор / пам'ятник /
+    оглядова вежа / гора / вершина / пам'ятка / вежа / зоопарк). Запит `wikibase:around` (порада координатора) займав 15–30 с і більше,
+    у Празі 8 км — тайм-аут, тому від нього відмовився. Назва — заголовок статті без «(…)»; палац (Q16560) і фортифікація (Q57821) —
+    «пам'ятка», а не «zámek»/«hrad»; шато, яке водночас замок, — замок, коли назва це каже (Pražský hrad).
+  - **школи й місця** — Photon reverse (`osm_tag`, 6 запитів, не більше 3 разом із Вікіпедією), з його 60-секундною паузою після збою.
+  - Відповідь обхідним шляхом тримається добу (`pois1fb_<мова>_…`), лише коли всі частини прийшли; поле `source` каже, звідки кожна частина.
+  - Пошук Вікіпедії інколи відповідає `cirrussearch-too-busy-error` (HTTP 200): ще дві спроби через 2 с; помилка API ніколи не кешується як «тут нічого».
+  - Текст без статті (лише факти Wikidata, CC0) має `credit: wikidata`, HUD тоді джерела не пише.
+- Живцем (порт 47643, кеш у scratchpad): Náchod 66 с (45 с чекав Overpass) — 81 пам'ятка, 38 шкіл, місця 39/36/5/40/37, тексти Вікіпедії 12 з 12;
+  Praha 20 с — 101 пам'ятка, 50 шкіл, 39/34/28/40/38, 12 з 12; повторний Náchod — 0 с з кешу.
+
 ## CHANGELOG
 
 ### Added
@@ -105,3 +120,4 @@
 ### Data service 0.14.0
 - `GET /v1/pois`: the sights (with the guide's text in the country's language and its credit), schools and venues round a point; one
   Overpass request per 5 km cell kept a week; Wikipedia summaries (REST API, honest User-Agent) for the best 12 sights within 20 s, kept a month.
+  When Overpass does not answer within 45 s: the sights from Wikipedia's geosearch and Wikidata, the schools and venues from Photon, kept a day.
