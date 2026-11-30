@@ -457,6 +457,7 @@ export default {
   "note.Wheelchair passenger left behind": "휠체어 승객 남겨짐",
   "note.Bag handed in": "분실물 접수",
   "note.Group served": "단체 승객 처리",
+  "note.Drove through a closed road": "통제된 도로 주행",
   "res.tickets": "판매한 승차권",
   "res.connections": "성사된 환승",
   "note.No signal": "방향지시등 안 켬",

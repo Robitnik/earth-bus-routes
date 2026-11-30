@@ -39,6 +39,10 @@ export const HUD_STATES = {
   radio: { ...clone(base), dispatch: { key: "school", params: { stop: "Náchod, ZŠ Plhov", n: 11 }, kind: "event", seq: 1 } },
   transfer: { ...clone(base), dispatch: { key: "connection", params: { stop: "Náchod, aut. nádraží", ref: "360", time: "14:31", mins: 3 }, kind: "transfer", seq: 2 } },
   hold: { ...clone(base), phase: "atStop", atStop: { alightLeft: 0, boardLeft: 0, doorsHint: false }, hold: { ref: "360", left: 95 } },
+  // plan 012: a detour, its banner and the closed stops struck out in the list
+  detour: { ...clone(base), stops: base.stops.map((s, i) => (i === 1 || i === 2 ? { ...s, skipped: true } : s)),
+    detour: { reason: "works", from: base.stops[0].name, to: base.stops[3].name, stops: base.stops[1].name + ", " + base.stops[2].name, count: 2 },
+    dispatch: { key: "detour", params: { from: base.stops[0].name, to: base.stops[3].name, stops: base.stops[1].name + ", " + base.stops[2].name }, kind: "event", seq: 3 } },
 }
 
 const lines = [

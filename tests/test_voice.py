@@ -87,6 +87,18 @@ class Phrases(unittest.TestCase):
         self.assertIn("Endhaltestelle", d.announcement("de", "end", "Hbf"))
         self.assertEqual(d.announcement("de", "at", "Mitte", request=True), "Mitte.")        # no request form: the plain one
 
+    def test_a_detour_names_the_stops_it_leaves_out_in_every_language(self):
+        # plan 012: said once when the dispatcher sends the bus round a closed road; {s} = the stops, joined by commas
+        for lang in d.PHRASES:
+            text = d.announcement(lang, "detour", "Alfa, Beta")
+            self.assertIn("Alfa, Beta", text, lang)
+            self.assertLessEqual(len(text), d.SAY_MAX_CHARS, lang)
+        self.assertEqual(d.announcement("uk", "detour", "Ринок"),
+                         "Увага! Через перекриття дороги автобус їде об'їздом і тимчасово не зупиняється: Ринок.")
+        self.assertIn("objížďkou", d.announcement("cs", "detour", "Náchod,nám."))
+        self.assertIn("Náchod, náměstí", d.announcement("cs", "detour", "Náchod,nám."))
+        self.assertIn("saydetour", d.FEATURES)
+
     def test_short_forms_of_names_are_read_in_full(self):
         self.assertEqual(d.speakable("Police n.Met.,aut.st.", "cs"), "Police nad Metují, autobusová stanice")
         # 2026-11-29: "stanoviště instead of stanice"; and the forms that read wrong or not at all
@@ -294,6 +306,9 @@ class Http(unittest.TestCase):
         self.assertEqual(h["Content-Type"], "audio/wav")
         self.assertEqual(h["X-Lang"], "uk")
         self.assertGreater(float(h["X-Seconds"]), 1.0)
+        self.assertEqual(b[:4], b"RIFF")
+        s, h, b = self.get("/v1/say?cc=UA&kind=detour&name=" + "%D0%A0%D0%B8%D0%BD%D0%BE%D0%BA")
+        self.assertEqual(s, 200)
         self.assertEqual(b[:4], b"RIFF")
         s, h, b = self.get("/v1/say?file=1&cc=UA&kind=end&name=Vyshenka")
         j = json.loads(b)["data"]

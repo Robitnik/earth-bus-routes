@@ -457,6 +457,7 @@ export default {
   "note.Wheelchair passenger left behind": "Пасажира на візку залишили",
   "note.Bag handed in": "Сумку віддано",
   "note.Group served": "Групу обслужено",
+  "note.Drove through a closed road": "Проїзд перекритою дорогою",
   "res.tickets": "Продано квитків",
   "res.connections": "Пересадок дочекалися",
   "note.No signal": "Без поворотника",

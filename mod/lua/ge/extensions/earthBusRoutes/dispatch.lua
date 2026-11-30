@@ -5,6 +5,8 @@
 -- The state lives on the trip: t.dispatch (messages, events) and t.extra[stopIndex] (what an event did to a stop).
 local demand = require('earthBusRoutes/demand')
 local scoring = require('earthBusRoutes/scoring')
+local detour = require('earthBusRoutes/detour')           -- a stretch of the line closed, the bus sent round it (plan 012)
+local schedule = require('earthBusRoutes/schedule')
 local M = {}
 
 M.EVENT_GAP_S = 600        -- at most one event per this much trip time
@@ -128,6 +130,19 @@ function M.start(t, ctx, scheduled)
     return t.clock0 + math.max(0, ((route.stops[i] or {}).along or 0) - from) / M.SPEED_M_S
   end
   t.dispatch.events = M.plan({ route = route, startIndex = t.startIndex, day = t.day, clock0 = t.clock0, eta = eta, ctx = ctx })
+  -- a closure ahead (plan 012; opts.detours, on with the events): its own draw, so the other events stay what they were. The
+  -- events planned at the stops it closes are left out.
+  if t.opts.detours then
+    local d = detour.plan({ route = route, startIndex = t.startIndex, clock0 = t.clock0, kind = schedule.kindOf(route, ctx) })
+    if d then
+      local kept = {}
+      for _, e in ipairs(t.dispatch.events) do
+        if e.stop < d.first or e.stop >= d.first + d.count then kept[#kept + 1] = e end
+      end
+      kept[#kept + 1] = { kind = 'detour', stop = d.first, count = d.count, reason = d.reason, eta = eta(d.first) }
+      t.dispatch.events = kept
+    end
+  end
 end
 
 -- ---- what the events do to the trip (trip.lua asks) ----------------------------------------------------------------------------------
@@ -142,6 +157,7 @@ function M.adjustWaiting(t, i, n)
 end
 
 function M.closed(t, i) return (t.extra and t.extra[i] and t.extra[i].closed) or false end
+M.skipped = detour.skipped              -- closed by a detour: not on the bus's road any more, never driven to
 function M.requested(t, i) return (t.extra and t.extra[i] and t.extra[i].request) or false end
 
 -- may the trip end at the terminus now? (a forgotten bag waits there to be handed in)
@@ -160,12 +176,58 @@ local near = M.distTo
 
 local TEXT = { -- notes (English; the HUD and the menu translate them)
   helped = 'Wheelchair passenger helped', left = 'Wheelchair passenger left behind', bag = 'Bag handed in', served = 'Group served',
+  through = 'Drove through a closed road',
 }
+M.THROUGH_PARTS = { service = -0.04 }   -- the closed road driven anyway: 10 points (it was closed; the passengers had been told)
+
+-- ---- detours (plan 012) ------------------------------------------------------------------------------------------------------------
+
+-- The road round the closure came (detourrun.lua asked the data service): it goes into the trip, the dispatcher says so, main.lua
+-- hears a trip event 'detour' (the GPS, the screens, the announcer). -> true, or false when it came too late.
+function M.applyDetour(t, e, pts, info)
+  if e.applied or e.dropped then return false end
+  local ok = detour.apply(t, e, pts, info)
+  if not ok then e.dropped = true return false end
+  e.applied = true
+  local d = t.detour
+  M.say(t, d.reason == 'accident' and 'detourAccident' or 'detour', { from = d.fromName, to = d.toName, stops = table.concat(d.names, ', ') }, 'event')
+  t.eventsDone = (t.eventsDone or 0) + 1
+  t.events[#t.events + 1] = { name = 'detour', data = { from = d.from, to = d.to, names = d.names, reason = d.reason } }
+  return true
+end
+
+-- No road round it came (or none that is one): the closure never happens, nobody is told
+function M.dropDetour(t, e) e.dropped = true end
+
+local function detourStep(t, dt)
+  for _, e in ipairs(t.dispatch.events) do
+    if e.kind == 'detour' and not e.fired then
+      local due = detour.due(t, e)
+      if due == 'late' then e.fired, e.dropped = true, true
+      elseif due == 'ask' then
+        e.fired = true
+        t.events[#t.events + 1] = { name = 'detourAsk', data = { event = e } }    -- main.lua hands it to detourrun.lua
+      end
+    end
+  end
+  -- a stop closed by the detour is never driven to: the trip goes on to the stop after the closure (no fault, nobody waits there)
+  local n = #t.route.stops
+  while t.phase == 'approach' and t.idx < n and detour.skipped(t, t.idx) do
+    t.outcome[t.idx] = 'closed'
+    t.idx = t.idx + 1
+    t.waiting, t.inZone, t.minDist, t.pressed = nil, false, math.huge, false
+  end
+  if detour.step(t, dt) then
+    scoring.adjust(t.score, TEXT.through, M.THROUGH_PARTS)
+    M.say(t, 'detourThrough', {}, 'bad')
+  end
+end
 
 -- Every frame, after the trip has been updated
 function M.step(t, dt, doorsOpen)
   if not t.dispatch then return end
   tick(t, dt)
+  detourStep(t, dt)
   local n = #t.route.stops
   for _, e in ipairs(t.dispatch.events) do
     local i = e.stop

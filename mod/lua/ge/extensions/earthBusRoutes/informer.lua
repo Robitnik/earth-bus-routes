@@ -38,6 +38,7 @@ function M.step(t, dt, doorsOpen)
   if doorsOpen and (t.phase == 'atStop' or t.phase == 'start') then s.openAt = t.idx end
   if s.wasOpen and not doorsOpen and s.openAt then
     local i = s.openAt + 1
+    while i < n and t.extra and t.extra[i] and t.extra[i].skip do i = i + 1 end   -- closed by a detour (plan 012): the stop after it
     s.openAt = nil
     local stop = stops[i]
     if stop and not s.said[i] then

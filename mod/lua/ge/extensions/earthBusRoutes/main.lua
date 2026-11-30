@@ -40,6 +40,8 @@ local voice = require('earthBusRoutes/voice')               -- the stop announce
 local informer = require('earthBusRoutes/informer')
 local dutyrun = require('earthBusRoutes/dutyrun')           -- duties: several lines and buses out of one station (plan 010)
 local fleetrun = require('earthBusRoutes/fleetrun')         -- the physical AI buses that take trips of the net over (plan 007 T4/T5)
+local detour = require('earthBusRoutes/detour')             -- a closure ahead and the road round it (plan 012)
+local detourrun = require('earthBusRoutes/detourrun')
 
 local S = {
   earth = false, reason = 'not checked', warned = false,
@@ -1357,7 +1359,8 @@ local function tripOpts()
   return { density = S.opts.density or 'normal', difficulty = S.opts.difficulty or 'normal', timeScale = S.opts.timeScale or 1,
     weather = world.weather(),
     -- the dispatcher's events, tickets sold by the driver and transfers: on unless the player turned them off
-    events = S.opts.events ~= 'off', tickets = S.opts.tickets ~= 'off', transfers = S.opts.transfers ~= 'off', rules = S.opts.rules ~= 'off' }
+    events = S.opts.events ~= 'off', tickets = S.opts.tickets ~= 'off', transfers = S.opts.transfers ~= 'off', rules = S.opts.rules ~= 'off',
+    detours = S.opts.events ~= 'off' }        -- (plan 012: under the events' switch, Earth allows no 17th option)
 end
 
 local function buildPlan(full)
@@ -1383,23 +1386,19 @@ local function buildPlan(full)
 end
 
 local function gpsAhead(t)
-  local pts = {}
-  for i = t.idx, #t.route.stops do
-    local s = t.route.stops[i]
-    pts[#pts + 1] = { lat = s.lat, lon = s.lon, name = s.name }
-    if #pts >= 10 then break end
-  end
-  world.gpsRoute(pts)
+  -- the stops ahead; on a detour without the closed ones and through the detour's own points (plan 012)
+  world.gpsRoute(detour.gpsPoints(t, 10))
 end
 
 -- The next stops for the bus's screens: { name, eta (s to the timetable's time there, when the trip has one) }
 local function stopsAhead(t, n)
   local out = {}
-  for i = t.idx, math.min(#t.route.stops, t.idx + (n or 8) - 1) do
+  for i = t.idx, #t.route.stops do
+    if #out >= (n or 8) then break end
     local s = t.route.stops[i]
     local ok, at = pcall(trip.scheduledArrival, t, i)
     local eta = (ok and type(at) == 'number' and type(t.clock) == 'number') and math.max(0, math.floor(at - t.clock)) or nil
-    out[#out + 1] = { name = s.name, eta = eta }
+    if not detour.skipped(t, i) then out[#out + 1] = { name = s.name, eta = eta } end      -- (closed by a detour: not on the screens)
   end
   return out
 end
@@ -1794,6 +1793,7 @@ local function hudOf(t)
   h.shift = shiftrun.hud(t)
   local okG, gh = pcall(ghostrun.hud, S.opts)
   if okG then h.ghost = gh end
+  pcall(detour.hud, t, h)                   -- the detour's banner, the closed stops of the list (plan 012)
   return h
 end
 
@@ -1829,6 +1829,17 @@ local function handleEvents(t)
       world.stopBell()
     elseif e.name == 'say' then
       pcall(voice.say, e.data)
+    elseif e.name == 'detourAsk' then          -- a closure ahead: the road round it is asked for (plan 012)
+      pcall(detourrun.ask, t, e.data.event, function() return S.trip == t end)
+    elseif e.name == 'detour' then             -- ... and it came: the GPS, the screens, the toast, the announcer follow it
+      pcall(ghostrun.cancel)                   -- (the ghost's road is not this one any more)
+      gpsAhead(t)
+      pcall(world.busDisplay, t.veh, t.route, stopsAhead(t), displayExtra(t))
+      local A, B = t.route.stops[e.data.from], t.route.stops[e.data.to]
+      world.toast(texts.t('detour', { from = tostring(A and A.name or ''), to = tostring(B and B.name or '') }), 7)
+      if datasvc.has('saydetour') == true and A then
+        pcall(voice.say, { kind = 'detour', index = e.data.from, stop = { name = table.concat(e.data.names, ', '), lat = A.lat, lon = A.lon } })
+      end
     elseif e.name == 'finished' then
       finishTrip(t)
       return true

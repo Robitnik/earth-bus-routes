@@ -18,7 +18,7 @@ M.COLOURS = { approach = { 1, 0.08, 0.05 }, inside = { 1, 0.5, 0 }, done = { 0.1
   missed = { 0.72, 0.3, 1 },            -- driven past while people waited or wanted to get off: purple
   passed = { 0.45, 0.68, 0.9 } }        -- driven past, nobody wanted it (no fault): pale blue
 -- what a stop left behind became (trip.outcome) -> the state of its marker
-local PAST_STATE = { served = 'done', missed = 'missed', passed = 'passed' }
+local PAST_STATE = { served = 'done', missed = 'missed', passed = 'passed', closed = 'closed' }   -- (closed: by a detour, plan 012)
 M.PAST_STATE = PAST_STATE
 
 local function offsetLatLon(lat, lon, east, north)
@@ -80,7 +80,8 @@ function M.plan(t, done, now)
     local s = r.stops[i]
     if not s then break end
     local ahead = (s.along or 0) - (t.along or 0)
-    if ahead <= M.SHOW_M and ahead > -80 then
+    local skip = t.extra and t.extra[i] and t.extra[i].skip      -- closed by a detour: off the bus's road, not marked
+    if ahead <= M.SHOW_M and ahead > -80 and not skip then
       local z = M.zone(r, s.along or 0, s)
       if z then
         local state = 'soon'
@@ -108,7 +109,7 @@ function M.minimap(t)
     local i = (t.idx or 1) + k
     local s = r.stops[i]
     if not s then break end
-    if s.lat and s.lon then
+    if s.lat and s.lon and not (t.extra and t.extra[i] and t.extra[i].skip) then
       local state = 'soon'
       if k == 0 then state = (t.inZone or t.phase == 'atStop' or t.phase == 'start') and 'inside' or 'approach' end
       if t.extra and t.extra[i] and t.extra[i].closed then state = 'closed' end
