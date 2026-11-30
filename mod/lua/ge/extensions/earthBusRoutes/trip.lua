@@ -302,6 +302,8 @@ local function serve(t, dt, doorsOpen)
   elseif last then
     t.boardLeft = 0
   end
+  -- the last buyer's ticket: sold while the doors stay open (leaving before it is done lets them ride without one: inspection.lua)
+  if t.boardLeft <= 0 and t.timer < 0 then t.timer = math.min(0, t.timer + dt) end
 end
 
 -- Advance by dt with the bus sample. Returns nothing; read t.phase, events (M.takeEvents) and M.hud(t).

@@ -95,6 +95,21 @@ function M.ticket(s, price)
   s.revenue = s.revenue + (price or 0)
 end
 
+-- Tickets the driver did not finish selling (inspection.lua: the doors closed on the sale): their price comes back out of the revenue
+function M.unpaid(s, n, price)
+  s.tickets = math.max(0, (s.tickets or 0) - (n or 0))
+  s.revenue = s.revenue - (n or 0) * (price or 0)
+  s.unpaidTickets = (s.unpaidTickets or 0) + (n or 0)
+end
+
+-- Fines the ticket inspectors gave (inspection.lua): money for the operator
+function M.fine(s, n, each)
+  s.fines = (s.fines or 0) + (n or 0)
+  s.revenue = s.revenue + (n or 0) * (each or 0)
+  s.counts = s.counts or {}
+  s.counts.fines = (s.counts.fines or 0) + (n or 0)
+end
+
 function M.count(s, key) s.counts = s.counts or {} s.counts[key] = (s.counts[key] or 0) + 1 end
 
 function M.collision(s) s.collisions = s.collisions + 1 note(s, 'Collision', -40) end
