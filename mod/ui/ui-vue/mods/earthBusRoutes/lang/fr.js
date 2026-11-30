@@ -528,4 +528,8 @@ export default {
   "dutyres.reportLate": "Monté avec {n} min de retard",
   "dutyres.done": "{n} courses sur {of} effectuées",
   "duty.livery": "livrée {op}",
+  "note.Bus broke down: replaced": "Bus en panne : remplacé",
+  "note.Bus damaged: replaced": "Bus endommagé : remplacé",
+  "note.Passengers without tickets": "Passagers sans titre",
+  "note.Fare dodgers fined": "Fraudeurs verbalisés",
 }

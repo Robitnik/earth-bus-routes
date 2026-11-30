@@ -91,6 +91,7 @@
           <span v-if="led.requested" class="lb-flag asked" :key="'a' + led.bellSeq">{{ tr("hud.stopRequested") }}</span>
           <span v-else-if="led.waitSec" class="lb-flag wait">{{ tr("hud.led.leavesIn", { t: mmss(led.waitSec) }) }}</span>
           <span v-else-if="led.onRequest" class="lb-flag demand">{{ tr("hud.led.onRequest") }}</span>
+          <span v-else-if="d.inspection" class="lb-flag insp">{{ tr("hud.led.inspection") }}</span>
         </div>
         <div class="lb-stop">{{ led.stop }}</div>
         <div class="lb-line">{{ led.line }} → {{ led.dest }}</div>
@@ -116,6 +117,13 @@
           <b>{{ tr("hud.detour") }}</b> · {{ tr("hud.detourWhy." + (d.detour.reason === "accident" ? "accident" : "works"), { from: d.detour.from, to: d.detour.to }) }}
           <div class="dt-skip">{{ tr("hud.detourSkip", { stops: d.detour.stops }) }}</div>
         </div>
+      </div>
+
+      <!-- a breakdown (plan 013): what to do now, the call to the dispatcher, the replacement bus -->
+      <div v-if="bd" class="breakdown" :class="bd.cls" role="alert">
+        <div class="bd-title">{{ bd.title }}</div>
+        <div v-if="bd.hint" class="bd-hint">{{ bd.hint }}</div>
+        <button v-if="bd.call" type="button" class="bd-call" @click="callDispatcher">{{ tr("hud.bd.call") }}</button>
       </div>
 
       <!-- the line diagram: the next stop opened up at the top, the stops after it on the line's colour -->
@@ -149,7 +157,7 @@
                   <span v-else class="flow">
                     <span v-if="d.atStop && d.atStop.alightLeft > 0">{{ tr("hud.gettingOff", { n: d.atStop.alightLeft }) }}</span>
                     <span v-if="d.atStop && d.atStop.boardLeft > 0">{{ tr("hud.boarding", { n: d.atStop.boardLeft }) }}</span>
-                    <span v-if="d.atStop && d.atStop.alightLeft <= 0 && d.atStop.boardLeft <= 0 && !d.hold">{{ tr("hud.closeDoors") }}</span>
+                    <span v-if="d.atStop && d.atStop.alightLeft <= 0 && d.atStop.boardLeft <= 0 && !d.hold && !d.selling">{{ tr("hud.closeDoors") }}</span>
                     <span v-if="signalHint" class="hint">{{ signalHint }}</span>
                   </span>
                 </template>
@@ -290,6 +298,23 @@ const radio = computed(() => {
   if (v.selling) return { key: "sell", kind: "info", text: tr("hud.selling") }
   return null
 })
+// a breakdown: the band's title, the hint and whether the call button shows
+const bd = computed(() => {
+  const b = d.value && d.value.breakdown
+  if (!b) return null
+  if (b.state === "fault" || b.state === "damaged") {
+    const title = b.state === "fault" ? tr("hud.bd." + (b.kind === "tyre" ? "tyre" : "engine")) : tr("hud.bd." + (b.why === "flipped" || b.why === "stuck" ? b.why : "crash"))
+    return { cls: "bad", title, hint: tr("hud.bd.stop"), call: true }
+  }
+  if (b.state === "called") return { cls: "info", title: tr("hud.bd.called", { time: timeLabel(b.due) }), hint: b.ready ? tr("hud.bd.ready") : tr("hud.bd.wait") }
+  if (b.state === "walk") {
+    return { cls: "info", title: tr("hud.bd.walk", { no: b.no, name: b.name || "", dist: b.dist != null ? distLabel(b.dist, d.value.units) : "" }), hint: tr("hud.bd.walkHint") }
+  }
+  return null
+})
+function callDispatcher() {
+  api.engineLua("if earthBusRoutes_main and earthBusRoutes_main.uiBreakdownCall then earthBusRoutes_main.uiBreakdownCall() end")
+}
 const noteText = t => (TEXT[lang.value] && TEXT[lang.value]["note." + t]) || TEXT.en["note." + t] || t
 
 // ---- achievements (the same titles as the menu's ach.<id>; a title the lists do not know falls back to the English one Lua sends)
@@ -733,6 +758,7 @@ onMounted(() => {
     text-transform: uppercase;
     &.demand { animation: blink 1.6s steps(1) infinite; }
     &.wait { background: transparent; color: var(--led); outline: 1px solid var(--led); text-transform: none; letter-spacing: 0.2px; }
+    &.insp { background: transparent; color: var(--led); outline: 1px dashed var(--led); }
     &.asked { background: #ff5a3c; color: #fff; animation: ring 0.5s steps(1) 6; }
   }
   .lb-stop { margin-top: 1px; font-size: 20px; font-weight: 700; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
@@ -881,6 +907,30 @@ onMounted(() => {
   b { color: #ffb35c; text-transform: uppercase; letter-spacing: 0.5px; font-size: 12px; }
   .dt-body { min-width: 0; }
   .dt-skip { margin-top: 2px; color: #e6c59a; font-size: 12px; }
+}
+.breakdown {
+  margin: 6px 10px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #1d3442;
+  color: #bfe3f7;
+  border-left: 3px solid #4aa3df;
+  &.bad { background: #3a2320; color: #ffb199; border-left-color: var(--late); }
+  .bd-title { font-size: 14px; font-weight: 700; line-height: 1.25; }
+  .bd-hint { margin-top: 3px; font-size: 12px; line-height: 1.3; color: var(--ink); opacity: 0.85; }
+  .bd-call {
+    margin-top: 7px;
+    padding: 5px 12px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--late);
+    color: #1a1208;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    &:hover, &:focus-visible { filter: brightness(1.12); outline: 2px solid #fff3; }
+  }
 }
 .note-enter-active { transition: opacity 0.2s, transform 0.2s; }
 .note-enter-from { opacity: 0; transform: translateY(6px); }

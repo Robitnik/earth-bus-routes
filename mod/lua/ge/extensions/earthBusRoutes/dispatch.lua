@@ -7,6 +7,7 @@ local demand = require('earthBusRoutes/demand')
 local scoring = require('earthBusRoutes/scoring')
 local detour = require('earthBusRoutes/detour')           -- a stretch of the line closed, the bus sent round it (plan 012)
 local schedule = require('earthBusRoutes/schedule')
+local inspection = require('earthBusRoutes/inspection')   -- tickets on board and the ticket inspectors (plan 013 B)
 local M = {}
 
 M.EVENT_GAP_S = 600        -- at most one event per this much trip time
@@ -121,6 +122,7 @@ end
 function M.start(t, ctx, scheduled)
   t.dispatch = M.new()
   t.extra = {}
+  inspection.start(t, ctx)
   if t.opts.events == false then return end
   local route = t.route
   local eta = function(i)
@@ -228,6 +230,7 @@ function M.step(t, dt, doorsOpen)
   if not t.dispatch then return end
   tick(t, dt)
   detourStep(t, dt)
+  inspection.step(t, M.say)
   local n = #t.route.stops
   for _, e in ipairs(t.dispatch.events) do
     local i = e.stop
@@ -301,6 +304,7 @@ end
 
 -- The bus leaves stop i (trip.lua calls it before the stop index moves on)
 function M.leave(t, i)
+  inspection.leave(t, i, M.say)
   local ex = t.extra and t.extra[i]
   if not ex then return end
   if ex.wheelchair and not ex.wheelDone then

@@ -528,4 +528,8 @@ export default {
   "dutyres.reportLate": "Сіли в автобус на {n} хв пізніше",
   "dutyres.done": "Проїхано рейсів: {n} з {of}",
   "duty.livery": "лівреї {op}",
+  "note.Bus broke down: replaced": "Автобус зламався: замінено",
+  "note.Bus damaged: replaced": "Автобус пошкоджено: замінено",
+  "note.Passengers without tickets": "Пасажири без квитків",
+  "note.Fare dodgers fined": "Безбілетників оштрафовано",
 }

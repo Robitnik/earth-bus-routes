@@ -528,4 +528,8 @@ export default {
   "dutyres.reportLate": "{n} Min. zu spät eingestiegen",
   "dutyres.done": "{n} von {of} Fahrten gefahren",
   "duty.livery": "in Farben von {op}",
+  "note.Bus broke down: replaced": "Bus ausgefallen: ersetzt",
+  "note.Bus damaged: replaced": "Bus beschädigt: ersetzt",
+  "note.Passengers without tickets": "Fahrgäste ohne Fahrschein",
+  "note.Fare dodgers fined": "Schwarzfahrer bestraft",
 }

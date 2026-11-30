@@ -528,4 +528,8 @@ export default {
   "dutyres.reportLate": "Got in {n} min late",
   "dutyres.done": "{n} of {of} trips driven",
   "duty.livery": "{op} livery",
+  "note.Bus broke down: replaced": "Bus broke down: replaced",
+  "note.Bus damaged: replaced": "Bus damaged: replaced",
+  "note.Passengers without tickets": "Passengers without tickets",
+  "note.Fare dodgers fined": "Fare dodgers fined",
 }

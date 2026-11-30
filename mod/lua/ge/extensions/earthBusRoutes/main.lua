@@ -42,6 +42,8 @@ local dutyrun = require('earthBusRoutes/dutyrun')           -- duties: several l
 local fleetrun = require('earthBusRoutes/fleetrun')         -- the physical AI buses that take trips of the net over (plan 007 T4/T5)
 local detour = require('earthBusRoutes/detour')             -- a closure ahead and the road round it (plan 012)
 local detourrun = require('earthBusRoutes/detourrun')
+local breakrun = require('earthBusRoutes/breakrun')         -- a bus that breaks down and its replacement (plan 013 A)
+local inspection = require('earthBusRoutes/inspection')     -- the ticket inspectors on board (plan 013 B)
 
 local S = {
   earth = false, reason = 'not checked', warned = false,
@@ -1794,6 +1796,8 @@ local function hudOf(t)
   local okG, gh = pcall(ghostrun.hud, S.opts)
   if okG then h.ghost = gh end
   pcall(detour.hud, t, h)                   -- the detour's banner, the closed stops of the list (plan 012)
+  h.breakdown = breakrun.hud(t)
+  h.inspection = inspection.hud(t)
   return h
 end
 
@@ -1853,6 +1857,7 @@ local function tripFrame(dt)
   if not pose then return end
   local veh = world.vehicle()
   if not veh then return end
+  if breakrun.frame(t, dt, veh) then return end          -- the driver is changing to the replacement bus: the trip waits
   if t.veh and veh:getID() ~= t.veh:getID() then
     M.uiCancelTrip()
     world.toast(texts.t('cancelledVehicle'), 4)
@@ -1894,6 +1899,7 @@ function M.onPreRender()
   if not S.earth then return end
   if S.trip and not S.trip.finished then pcall(ghostrun.draw, S.trip, S.opts) end
   if S.shift then pcall(dutyrun.draw) end
+  if S.trip then breakrun.draw() end
   if S.opts.markers == 'off' then world.drawMarkers({}) return end
   local items
   if S.trip and not S.trip.finished then
@@ -1944,6 +1950,7 @@ function M.onUpdate(dtReal, dtSim)
   if S.armed and not S.trip and not S.starting then armedFrame(dtReal or 0) end
   shiftrun.frame(dtReal or 0, dtSim or 0)
   dutyrun.frame(dtReal or 0)
+  breakrun.update(dtReal or 0)
   busnetrun.frame(dtReal or 0)
   voice.frame(dtReal or 0)
   fleetrun.frame(dtReal or 0)
@@ -2020,7 +2027,7 @@ function M.onVehicleResetted(vehId)
 end
 
 function M.onVehicleSwitched()
-  if S.trip then M.uiCancelTrip() world.toast(texts.t('cancelledVehicle'), 4) end
+  if S.trip and not breakrun.allowSwitch() then M.uiCancelTrip() world.toast(texts.t('cancelledVehicle'), 4) end
 end
 
 -- The vehicle-side driver of an AI bus reports (extensions.hook('onEarthBusDriverEvent', vehId, name, data), busdriver.lua)
@@ -2040,6 +2047,7 @@ end
 
 -- Shifts with a dispatcher (plan 006 B): the logic is in shift.lua, the game side in shiftrun.lua; main lends it what it needs.
 busnetrun.attach(M, S, { publish = publish })
+breakrun.attach(M, S, { busDisplay = function(t, veh) world.busDisplay(veh, t.route, stopsAhead(t), displayExtra(t)) end })
 fleetrun.attach(M, S, { publish = publish })
 shiftrun.attach(M, S, { publish = publish, loadRoute = loadRoute, beginTrip = beginTrip, buildPlan = buildPlan, currentTrips = currentTrips,
   goPlay = goPlay, endClockAndGps = endClockAndGps, dutySwap = function(sh, nxt) dutyrun.swap(sh, nxt) end,

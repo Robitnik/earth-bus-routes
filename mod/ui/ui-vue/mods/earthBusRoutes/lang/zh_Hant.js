@@ -528,4 +528,8 @@ export default {
   "dutyres.reportLate": "晚了 {n} 分鐘上車",
   "dutyres.done": "完成 {of} 趟中的 {n} 趟",
   "duty.livery": "{op} 塗裝",
+  "note.Bus broke down: replaced": "車輛故障：已替換",
+  "note.Bus damaged: replaced": "車輛受損：已替換",
+  "note.Passengers without tickets": "無票乘客",
+  "note.Fare dodgers fined": "逃票者被罰款",
 }

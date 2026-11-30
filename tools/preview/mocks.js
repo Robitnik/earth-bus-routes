@@ -38,6 +38,10 @@ export const HUD_STATES = {
     comfort: { standing: 0, seats: 25, cup: 0, spill: false, falls: 0, fallSeq: 0 } } },
   radio: { ...clone(base), dispatch: { key: "school", params: { stop: "Náchod, ZŠ Plhov", n: 11 }, kind: "event", seq: 1 } },
   transfer: { ...clone(base), dispatch: { key: "connection", params: { stop: "Náchod, aut. nádraží", ref: "360", time: "14:31", mins: 3 }, kind: "transfer", seq: 2 } },
+  breakdown: { ...clone(base), breakdown: { state: "fault", kind: "engine" } },
+  breakdowncalled: { ...clone(base), breakdown: { state: "called", due: 28920, no: 41 }, dispatch: { key: "replacementCalled", params: { time: "08:02" }, kind: "info", seq: 3 } },
+  breakdownwalk: { ...clone(base), breakdown: { state: "walk", no: 41, name: "Iveco Crossway", dist: 34 } },
+  inspection: { ...clone(base), inspection: true, dispatch: { key: "inspectors", params: { stop: "Náchod, aut. nádraží" }, kind: "event", seq: 4 }, cabin: { led: { stop: base.next.name, line: "305", dest: "Hradec Králové", onRequest: false, requested: false, bellSeq: 0, last: false, here: false } } },
   hold: { ...clone(base), phase: "atStop", atStop: { alightLeft: 0, boardLeft: 0, doorsHint: false }, hold: { ref: "360", left: 95 } },
   // plan 012: a detour, its banner and the closed stops struck out in the list
   detour: { ...clone(base), stops: base.stops.map((s, i) => (i === 1 || i === 2 ? { ...s, skipped: true } : s)),
