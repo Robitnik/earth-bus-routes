@@ -47,13 +47,17 @@ export const HUD_STATES = {
   detour: { ...clone(base), stops: base.stops.map((s, i) => (i === 1 || i === 2 ? { ...s, skipped: true } : s)),
     detour: { reason: "works", from: base.stops[0].name, to: base.stops[3].name, stops: base.stops[1].name + ", " + base.stops[2].name, count: 2 },
     dispatch: { key: "detour", params: { from: base.stops[0].name, to: base.stops[3].name, stops: base.stops[1].name + ", " + base.stops[2].name }, kind: "event", seq: 3 } },
+  // plan 011: the special passengers: at the stop a wheelchair waits for the bus to kneel, a pram is boarding; before it who waits
+  special: { ...clone(base), phase: "atStop", atStop: { alightLeft: 0, boardLeft: 2, doorsHint: false, specialLeft: 2 }, kneeling: false,
+    special: [{ kind: "wheelchair", state: "waiting", need: "kneel" }, { kind: "pram", state: "boarding", left: 4 }] },
+  specialwait: { ...clone(base), special: [{ kind: "bike", state: "waiting" }] },
 }
 
 const lines = [
   { ref: "305", colour: "#2f9e8f" }, { ref: "308", colour: "#c0572b" }, { ref: "309", colour: "#4a6fc7" }, { ref: "302", colour: "#c9a227" }, { ref: "334", colour: "#8a4fb0" }, { ref: "392", colour: "#2d2d2d" },
 ]
 const common = {
-  version: "0.2.0", earth: true, reason: "ok", error: null, loading: null, units: "km/h", day: 3, nowSec: 27300, tripActive: false, starting: false, source: { choice: "auto", supported: true }, voice: { on: true, supported: true, state: "ready" },
+  version: "0.2.0", earth: true, reason: "ok", error: null, loading: null, units: "km/h", day: 3, nowSec: 27300, tripActive: false, starting: false, source: { choice: "auto", supported: true }, voice: { on: true, supported: true, state: "ready" }, pax: { crowd: true, special: true, sounds: false, count: 2 },
   service: { up: true, version: "0.1.0", port: 47630 }, pos: { lat: 50.41573, lon: 16.16261 },
   place: { street: "Masarykovo náměstí", place: "Náchod", country: "Czechia" }, mapCredit: "© OpenStreetMap contributors",
   stats: { trips: 7, passengers: 214, points: 5120 },

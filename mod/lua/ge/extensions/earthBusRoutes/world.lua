@@ -395,7 +395,21 @@ end
 -- electrics.values.dooropen of the bus controller (citybus and the mods built on it): 1 while a door is open
 function M.watchDoors(veh)
   local b = rawget(_G, 'core_vehicleBridge')
-  if veh and b and b.registerValueChangeNotification then try(b.registerValueChangeNotification, veh, 'dooropen') end
+  if veh and b and b.registerValueChangeNotification then
+    try(b.registerValueChangeNotification, veh, 'dooropen')
+    try(b.registerValueChangeNotification, veh, 'kneel')            -- (plan 011: a wheelchair needs the bus knelt)
+  end
+end
+
+-- electrics.values.kneel of the bus controller (the stock citybus's bus.lua sets it 1 while the bus kneels): true / false, nil when
+-- the vehicle never reported it (it cannot kneel, or its controller does not say: a ramp by hand, special.lua)
+function M.kneeling(veh)
+  local b = rawget(_G, 'core_vehicleBridge')
+  if not (veh and b and b.getCachedVehicleData) then return nil end
+  local ok, v = pcall(b.getCachedVehicleData, veh:getID(), 'kneel')       -- (silent: it runs every frame)
+  if not ok or v == nil then return nil end
+  if type(v) == 'number' then return v > 0.5 end
+  return v == true
 end
 
 -- true / false, or nil when the vehicle never reported the value (no doors the game knows of)
@@ -601,6 +615,162 @@ function M.playClip(path)
     log('W', TAG, 'world: the announcer is off: ' .. tostring(r))
   end
   return false
+end
+
+-- The passengers' sounds in the cabin (plan 011, cabinsound.lua): our own files in the mod (/art/sound/earthBusRoutes), played once
+-- each through the GUI channel at a volume (the game's own Engine.Audio.playOnce takes { volume }, as its ambientSound.lua and
+-- drift sounds do). Not heard in a game session yet; a call that fails turns the cabin sounds off for the session, never the trip.
+local soundOff = false
+function M.playSound(path, volume)
+  if soundOff then return false end
+  local ok, err = pcall(function() return Engine.Audio.playOnce('AudioGui', path, { volume = volume or 1 }) end)
+  if not ok then
+    soundOff = true
+    log('W', TAG, 'world: the cabin sounds are off: ' .. tostring(err))
+  end
+  return ok
+end
+
+-- The month (1..12) of the computer's clock: bicycles ride in summer (special.lua)
+function M.month() return tonumber(os.date('*t').month) or 6 end
+
+-- ---- people at the stops (plan 011, crowd.lua / paxrun.lua) ---------------------------------------------------------------
+-- One TSStatic per figure, of our own small meshes (tools/make_people.py: /art/shapes/earthBusRoutes/*.dae), made when a stop's
+-- crowd is first shown and deleted when the people board or the stop is left behind: never made per frame. The coat's material
+-- takes the object's instanceColor (instanceDiffuse), so one mesh dresses everybody differently. A mod's art/ folder is mounted
+-- after the game read the materials of art/ at its start, so ours are loaded here once if the game does not know them yet.
+-- Nothing here was seen in a game session yet: when the objects cannot be made, the figures are drawn with the debug drawer
+-- (a body and a head) instead, and when that fails too, there are no figures (the trip goes on).
+M.PEOPLE_DIR = '/art/shapes/earthBusRoutes/'
+M.PEOPLE_MATERIALS = '/art/shapes/earthBusRoutes/people.materials.json'
+local people = { off = false, objects = nil, drawOff = false, n = 0 }
+
+-- 'objects' (TSStatics), 'drawn' (the debug drawer) or nil (no figures)
+function M.peopleMode()
+  if people.off then return nil end
+  local a = api()
+  if not (a and a.has and a.has('transform') == true and a.toGame and rawget(_G, 'vec3')) then return nil end
+  if people.objects == nil then
+    people.objects = false
+    local okF, has = pcall(function() return FS:fileExists(M.PEOPLE_DIR .. 'ebr_person_a.dae') end)
+    if rawget(_G, 'createObject') and okF and has then
+      local st = rawget(_G, 'scenetree')
+      local okK, known = pcall(function() return st and st.findObject and st.findObject('ebr_pax_cloth') end)
+      known = okK and known
+      local load = rawget(_G, 'loadJsonMaterialsFile')
+      if not known and load then
+        local okM, err = pcall(load, M.PEOPLE_MATERIALS)
+        if not okM then log('W', TAG, 'world: the materials of the people did not load: ' .. tostring(err)) end
+      end
+      people.objects = true
+    end
+  end
+  if people.objects then return 'objects' end
+  if not people.drawOff and rawget(_G, 'debugDrawer') then return 'drawn' end
+  return nil
+end
+
+-- the game's x, y, z of a place on the ground and the angle (radians, about z) that turns a model facing +Y to `heading`
+-- (degrees clockwise from north): both from BeamNG.Earth's toGame, so no axis of the level is assumed; z = zKnown when given
+local function groundPose(lat, lon, heading, refZ, zKnown)
+  local a = api()
+  local x, y, z = xyz(a.toGame(lat, lon, 0))
+  if not x then return nil end
+  local h = math.rad(heading or 0)
+  local la2, lo2 = lat + math.cos(h) / 111195, lon + math.sin(h) / (111195 * math.cos(math.rad(lat)))
+  local x2, y2 = xyz(a.toGame(la2, lo2, 0))
+  local atan2 = math.atan2 or function(yy, xx) return math.atan(yy, xx) end      -- (LuaJIT; the tests run Lua 5.4)
+  local ang = x2 and (atan2(y2 - y, x2 - x) - math.pi / 2) or 0
+  if zKnown then z = zKnown else z = groundXY(x, y, refZ, z) end
+  return x, y, z, ang
+end
+
+-- A figure stands at item = { lat, lon, heading, model, colour, scale }: returns the object (nil when it could not be made) and
+-- the height it stands at
+function M.figure(item, refZ, zKnown)
+  if M.peopleMode() ~= 'objects' then return nil end
+  local ok, obj, z = pcall(function()
+    local x, y, gz, ang = groundPose(item.lat, item.lon, item.heading, refZ, zKnown)
+    if not x then return nil end
+    people.n = people.n + 1
+    local m = createObject('TSStatic')
+    m:setField('shapeName', 0, M.PEOPLE_DIR .. (item.model or 'ebr_person_a') .. '.dae')
+    local sc = item.scale or 1
+    m.scale = vec3(sc, sc, sc)
+    m.useInstanceRenderData = true
+    local c = item.colour or { 0.3, 0.3, 0.3 }
+    m:setField('instanceColor', 0, ('%.3f %.3f %.3f 1'):format(c[1], c[2], c[3]))
+    m:setField('collisionType', 0, 'None')               -- (the bus and the player go through them)
+    m:setField('decalType', 0, 'None')
+    m:setField('canSave', 0, '0')
+    m.canSave = false
+    m:registerObject(('earthBusRoutes_pax_%d_%d'):format(people.n, os.time()))
+    local st = rawget(_G, 'scenetree')
+    if st and st.MissionGroup then st.MissionGroup:addObject(m) end
+    local q = quatFromAxisAngle(vec3(0, 0, 1), ang)
+    m:setPosRot(x, y, gz, q.x, q.y, q.z, q.w)
+    return m, gz
+  end)
+  if not ok then
+    people.objects = false                                  -- the debug drawer from now on
+    log('W', TAG, 'world: the people at the stops are drawn, not placed: ' .. tostring(obj))
+    return nil
+  end
+  return obj, z
+end
+
+-- Moves a figure (one who got off, walking away); returns false when it cannot
+function M.figureMove(obj, lat, lon, heading, refZ, zKnown)
+  if not obj then return false end
+  return pcall(function()
+    local x, y, z, ang = groundPose(lat, lon, heading, refZ, zKnown)
+    if not x then return end
+    local q = quatFromAxisAngle(vec3(0, 0, 1), ang)
+    obj:setPosRot(x, y, z, q.x, q.y, q.z, q.w)
+  end) == true
+end
+
+function M.figureRemove(obj)
+  if obj then pcall(function() obj:delete() end) end
+end
+
+-- The height of the ground at a place (a walker's start and end; it walks between them without asking again)
+function M.groundZ(lat, lon, refZ)
+  local a = api()
+  if not (a and a.toGame) then return nil end
+  local ok, z = pcall(function()
+    local x, y, gz = xyz(a.toGame(lat, lon, 0))
+    return groundXY(x, y, refZ, gz)
+  end)
+  return ok and z or nil
+end
+
+-- Without the objects: the figures drawn every frame (a coat-coloured body, a head); a standing figure's game position is kept
+-- on it (it._x, _y, _z) after the first frame, a walker's (it._moving) is asked every frame
+function M.drawFigures(items, refZ)
+  if people.drawOff or #items == 0 then return end
+  local dd = rawget(_G, 'debugDrawer')
+  if not (dd and dd.drawCylinder and dd.drawSphere) then people.drawOff = true return end
+  local ok, err = pcall(function()
+    local a = api()
+    for _, it in ipairs(items) do
+      if not it._x or it._moving then
+        local x, y, z = xyz(a.toGame(it.lat, it.lon, 0))
+        if x then it._x, it._y, it._z = x, y, it._zKnown or groundXY(x, y, refZ, z) end
+      end
+      if it._x then
+        local s = it.scale or 1
+        local c = it.colour or { 0.3, 0.3, 0.3 }
+        local tall = (it.model == 'ebr_child' and 0.7 or (it.model == 'ebr_wheelchair' and 0.75 or 1)) * s
+        dd:drawCylinder(vec3(it._x, it._y, it._z + 0.05), vec3(it._x, it._y, it._z + 1.45 * tall), 0.19 * s, ColorF(c[1], c[2], c[3], 1))
+        dd:drawSphere(vec3(it._x, it._y, it._z + 1.63 * tall), 0.12 * s, ColorF(0.72, 0.55, 0.45, 1))
+      end
+    end
+  end)
+  if not ok then
+    people.drawOff = true
+    log('W', TAG, 'world: the people at the stops are off: ' .. tostring(err))
+  end
 end
 
 -- ---- the clock ---------------------------------------------------------------------------------------------------

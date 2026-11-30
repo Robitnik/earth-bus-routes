@@ -12,6 +12,7 @@ local informer = require('earthBusRoutes/informer')
 local rules = require('earthBusRoutes/rules')
 local speedlimit = require('earthBusRoutes/speedlimit')
 local markers = require('earthBusRoutes/markers')
+local special = require('earthBusRoutes/special')    -- wheelchairs, prams and bicycles (plan 011)
 local M = {}
 
 M.ZONE_M = 35            -- the bus is "at" a stop this near its platform ...
@@ -68,7 +69,9 @@ function M.new(plan)
     planned = #route.stops - t.startIndex + 1 })
   t.phase = 'start'                                     -- begins standing at the chosen first stop
   local kind = schedule.kindOf(route, plan.ctx)
+  t.kind = kind
   t.tickets = t.opts.tickets ~= false and kind ~= 'city' and kind ~= 'main'
+  t.stayed = {}                                         -- stop index -> people left standing there (the figures stay, crowd.lua)
   dispatch.start(t, plan.ctx, function(i) return M.scheduledArrival(t, i) end)
   t.rules = rules.new({ on = t.opts.rules ~= false, left = speedlimit.leftHand(route.limitInfo and route.limitInfo.cc) })
   return t
@@ -192,6 +195,7 @@ local function makeWaiting(t)
   local n = demand.waiting(t.route, t.w, t.central, i, hour(t), weekend(t), sinceLast(t, i),
     { tripId = t.entry and t.entry.trip.id or 0, day = t.day, density = t.opts.density, weather = t.opts.weather })
   t.waiting = dispatch.adjustWaiting(t, i, n)
+  t.waiting = t.waiting + special.make(t, i, t.kind)     -- who of them has a wheelchair, a pram, a bicycle
 end
 
 local function onboardFor(t, i)
@@ -214,7 +218,8 @@ local function startStopping(t, sample)
   t.alightLeft = onboardFor(t, t.idx)
   if t.idx == #t.route.stops then t.alightLeft = #t.onboard end
   if t.waiting == nil then makeWaiting(t) end
-  t.boardLeft = t.waiting or 0
+  local specials = special.arrive(t)                     -- (they board at the middle door, special.lua)
+  t.boardLeft = (t.waiting or 0) - specials
   t.lastBoard, t.lastAlight = 0, 0
   local sched = M.scheduledArrival(t, t.idx)
   local delta = sched and (t.clock - sched) or nil
@@ -238,8 +243,10 @@ local function depart(t)
   local sched = M.scheduledDeparture(t, i)
   local early = sched and math.max(0, sched - t.clock) or 0
   connections.leave(t)
+  local leftSpecial = special.leave(t, i)
   dispatch.leave(t, i)
-  scoring.departed(t.score, early, t.lastBoard, t.lastAlight, math.max(0, t.boardLeft or 0))
+  t.stayed[i] = math.max(0, t.boardLeft or 0)
+  scoring.departed(t.score, early, t.lastBoard, t.lastAlight, math.max(0, t.boardLeft or 0) + leftSpecial)
   t.outcome[i] = 'served'
   emit(t, 'departed', { index = i, stop = M.stop(t, i), early = early, boarded = t.lastBoard, alighted = t.lastAlight })
   local here = M.stop(t, i)
@@ -256,6 +263,7 @@ end
 -- While the doors are open people get off (the back doors) and board (the front door) at the same time, one by one on each side.
 -- A full bus takes the waiting in as the leaving make room; only when nobody is left to get off are the rest left behind.
 local function serve(t, dt, doorsOpen)
+  if t.idx < #t.route.stops then special.serve(t, dt, doorsOpen, t.kneeling) end    -- the middle door (plan 011)
   if not doorsOpen then return end
   t.doorOpenedHere = true
   local last = t.idx == #t.route.stops
@@ -321,6 +329,7 @@ function M.update(t, dt, s)
   local over = s.overLimit
   if over == nil then over = rules.speeding(t.rules, t.route, t.along, t.off, speed) end
   t.doorsMoving = doorsOpen == true and speed > 2
+  t.kneeling = s.kneeling                                   -- true / false; nil: the bus cannot kneel (or does not say)
   rules.signals(t.rules, t.elapsed, s.signalL, s.signalR)
   scoring.sample(t.score, dt, speed, s.aLong, s.aLat, doorsOpen, over)
 
@@ -350,6 +359,8 @@ function M.update(t, dt, s)
         t.outcome[t.idx] = 'missed'
         emit(t, 'missed', { index = t.idx, stop = stop, waiting = t.waiting or 0 })
         t.leftBehind = t.leftBehind + (t.waiting or 0)
+        t.stayed[t.idx] = math.max(0, (t.waiting or 0) - special.pending(t, t.idx))
+        special.leave(t, t.idx, true)
       else
         t.outcome[t.idx] = 'passed'                 -- nobody wanted it: no fault, the marker turns grey
         emit(t, 'passed', { index = t.idx, stop = stop })
@@ -368,7 +379,7 @@ function M.update(t, dt, s)
     t.requested = not closed and (t.pressed or dispatch.requested(t, t.idx))
   elseif t.phase == 'atStop' then
     serve(t, dt, doorsOpen)
-    local done = t.alightLeft <= 0 and t.boardLeft <= 0
+    local done = t.alightLeft <= 0 and t.boardLeft <= 0 and special.pending(t) == 0
     if t.idx == #t.route.stops then
       if done and (t.doorOpenedHere or #t.onboard == 0) then
         t.endTimer = (t.endTimer or 0) + dt
@@ -419,7 +430,10 @@ function M.hud(t)
     scheduled = t.entry ~= nil,
     score = M.liveScore(t),
     notes = M.recentNotes(t), noteSeq = t.score.noteSeq or 0,
-    atStop = t.phase == 'atStop' and { alightLeft = t.alightLeft, boardLeft = t.boardLeft, doorsHint = not t.doorOpenedHere } or nil,
+    atStop = t.phase == 'atStop' and { alightLeft = t.alightLeft, boardLeft = t.boardLeft, doorsHint = not t.doorOpenedHere,
+      specialLeft = special.pending(t) } or nil,
+    special = special.hud(t),                                                    -- wheelchairs, prams, bicycles of the next stop
+    kneeling = t.kneeling,
     finished = t.finished,
     dispatch = dispatch.current(t),                                              -- the dispatcher's message: { key, params, kind, seq }
     hold = t.hold and { ref = t.hold.ref, left = math.max(0, t.hold.at - t.clock), approx = t.hold.approx } or nil,

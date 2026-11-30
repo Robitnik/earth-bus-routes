@@ -45,4 +45,26 @@ function T.ready_with_earth_and_recovers()
   assert(#toasts == 0)
 end
 
+-- plan 011: the passengers' switches are in the menu's model, and the menu turns one at a time
+function T.the_passengers_switches_go_through_the_menu()
+  H.reset()
+  local paxopts = require('earthBusRoutes/paxopts')
+  local store = {}
+  local read, write = paxopts.deps.read, paxopts.deps.write
+  paxopts.deps.read = function(p) return store[p] end
+  paxopts.deps.write = function(p, t) store[p] = t end
+  local ok, err = pcall(function()
+    local m = main()
+    local model = m.model()
+    assert(model.pax and model.pax.crowd and model.pax.sounds and model.pax.special and model.pax.count == 3)
+    m.uiPassengers('crowd')
+    assert(m.model().pax.crowd == false and store[paxopts.PREFS_PATH].crowd == false)
+    m.uiPassengers('crowd')
+    assert(m.model().pax.crowd == true)
+  end)
+  paxopts.deps.read, paxopts.deps.write = read, write
+  paxopts.on = { crowd = true, special = true, sounds = true }
+  assert(ok, err)
+end
+
 return T
