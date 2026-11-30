@@ -7,7 +7,7 @@
 
 local M = {}
 local TAG = 'earthBusRoutes'
-M.VERSION = '0.14.0'
+M.VERSION = '0.15.0'
 -- Features of beamngEarth_api this mod needs (docs/ADDONS.md "Modding API v1").
 M.NEEDS = { 'pose', 'place', 'teleport', 'gpsRoute', 'events', 'options' }
 M.PREFETCH_MOVE_M = 250
@@ -40,6 +40,8 @@ local voice = require('earthBusRoutes/voice')               -- the stop announce
 local informer = require('earthBusRoutes/informer')
 local dutyrun = require('earthBusRoutes/dutyrun')           -- duties: several lines and buses out of one station (plan 010)
 local fleetrun = require('earthBusRoutes/fleetrun')         -- the physical AI buses that take trips of the net over (plan 007 T4/T5)
+local paxopts = require('earthBusRoutes/paxopts')           -- plan 011: the switches of the people at the stops, the specials, the sounds
+local paxrun = require('earthBusRoutes/paxrun')             -- plan 011: the figures at the stops and the sounds of the cabin
 
 local S = {
   earth = false, reason = 'not checked', warned = false,
@@ -203,6 +205,7 @@ local function buildModel()
   -- where the data comes from (the choice is the player's; the service must be 0.12+) and the export of the route on screen
   model.source = { choice = datasvc.source, supported = datasvc.has('source') == true }
   model.voice = { on = voice.on, supported = voice.supported(), state = voice.status() }
+  model.pax = paxopts.model()                         -- plan 011: { crowd, special, sounds, count }
   model.export = S.sel and S.sel.export or nil
   model.canExport = datasvc.has('export') == true
   model.features = datasvc.state.features
@@ -1224,6 +1227,13 @@ function M.uiVoice(on)
   publish()
 end
 
+-- One of the passengers' switches (plan 011: 'crowd', 'special', 'sounds') the other way round (kept in a file). The specials of
+-- a running trip stay as they were when it began; the figures and the sounds follow at once.
+function M.uiPassengers(key)
+  if paxopts.set(key) and key == 'crowd' and not paxopts.wants('crowd') then pcall(paxrun.clear) end
+  publish()
+end
+
 -- Export the hand-made route on screen as files for the hand-made layer of the route database (the service writes them into its
 -- export folder, with a README on how to send them in). The result (or an error code) is shown on the card: S.sel.export.
 function M.uiExport()
@@ -1357,7 +1367,8 @@ local function tripOpts()
   return { density = S.opts.density or 'normal', difficulty = S.opts.difficulty or 'normal', timeScale = S.opts.timeScale or 1,
     weather = world.weather(),
     -- the dispatcher's events, tickets sold by the driver and transfers: on unless the player turned them off
-    events = S.opts.events ~= 'off', tickets = S.opts.tickets ~= 'off', transfers = S.opts.transfers ~= 'off', rules = S.opts.rules ~= 'off' }
+    events = S.opts.events ~= 'off', tickets = S.opts.tickets ~= 'off', transfers = S.opts.transfers ~= 'off', rules = S.opts.rules ~= 'off',
+    special = paxopts.wants('special'), month = world.month() }       -- plan 011: wheelchairs, prams, bicycles (bicycles ride in summer)
 end
 
 local function buildPlan(full)
@@ -1667,6 +1678,7 @@ end
 local function endClockAndGps()
   pcall(ghostrun.cancel)
   world.clearMarkers()
+  pcall(paxrun.stop)                                  -- the people at the stops go, the cabin falls quiet
   S.doneStop = nil
   world.clockEnd()
   world.gpsClear()
@@ -1849,8 +1861,12 @@ local function tripFrame(dt)
   end
   local aL, aR = world.accel(veh, dt)
   trip.update(t, dt, { lat = pose.lat, lon = pose.lon, speed = pose.speed or 0, aLong = aL, aLat = aR, doorsOpen = world.doorsOpen(veh),
-    signalL = world.signal(veh, 'L'), signalR = world.signal(veh, 'R') })
+    signalL = world.signal(veh, 'L'), signalR = world.signal(veh, 'R'), kneeling = world.kneeling(veh) })
   pcall(ghostrun.update, t)
+  if not t.finished then
+    local okZ, p = pcall(function() return veh:getPosition() end)
+    pcall(paxrun.frame, t, dt, pose, okZ and p and p.z or nil)
+  end
   careersvc.sample(pose.lat, pose.lon)
   if handleEvents(t) then return end
   world.clockSet(t.clock)
@@ -1883,6 +1899,11 @@ function M.onPreRender()
   if not S.earth then return end
   if S.trip and not S.trip.finished then pcall(ghostrun.draw, S.trip, S.opts) end
   if S.shift then pcall(dutyrun.draw) end
+  if S.trip and not S.trip.finished then
+    local veh = world.vehicle()
+    local okZ, p = pcall(function() return veh and veh:getPosition() end)
+    pcall(paxrun.draw, okZ and p and p.z or nil)      -- (only when the figures are drawn, not placed)
+  end
   if S.opts.markers == 'off' then world.drawMarkers({}) return end
   local items
   if S.trip and not S.trip.finished then
@@ -1920,7 +1941,7 @@ function M.onUpdate(dtReal, dtSim)
   S.markerClock = (S.markerClock or 0) + (dtReal or 0)
   datasvc.update(dtReal or 0)
   if S.starting then startingFrame(dtReal or 0) end
-  if S.trip then tripFrame(dtSim or 0) end
+  if S.trip then tripFrame(dtSim or 0) elseif paxrun.busy() then pcall(paxrun.stop) end
   -- the stops ahead, sent to the bus's screens again (a reset of the bus, by the player or by BeamNG.Earth's rescue off a bridge,
   -- clears the route on some of them: 2026-11-29, the SOR's terminal was empty all the way to the terminus)
   if S.trip and S.trip.veh and (S.trip.idx or 1) <= #S.trip.route.stops then
@@ -1973,6 +1994,7 @@ function M.onExtensionLoaded()
   pcall(texts.load)
   pcall(datasvc.loadPrefs)
   pcall(voice.load)
+  pcall(paxopts.load)
   refreshEarth()
   readOptions()
   datasvc.ping(function() end)            -- which features the service has (instant searches, progress)
