@@ -1,0 +1,201 @@
+{
+  "ebr_pax_cloth": {
+    "name": "ebr_pax_cloth",
+    "mapTo": "ebr_pax_cloth",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "77e4fd85-68c0-5784-9678-9f43763f7275",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.8,
+        "instanceDiffuse": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_trousers": {
+    "name": "ebr_pax_trousers",
+    "mapTo": "ebr_pax_trousers",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "6173e2ec-54a5-5257-a428-a05b0a89a11d",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          0.11,
+          0.14,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.85
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_skin": {
+    "name": "ebr_pax_skin",
+    "mapTo": "ebr_pax_skin",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "6f2fc6d5-ee57-5b3f-8adf-f76564b8d779",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.72,
+          0.53,
+          0.42,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.6
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_hair": {
+    "name": "ebr_pax_hair",
+    "mapTo": "ebr_pax_hair",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "874d8070-d8db-5660-a0f5-cbfe377cb102",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.12,
+          0.08,
+          0.05,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.7
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_shoe": {
+    "name": "ebr_pax_shoe",
+    "mapTo": "ebr_pax_shoe",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "015837ec-6de5-567d-8c21-5d4ad9cad995",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.05,
+          0.05,
+          0.05,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.6
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_metal": {
+    "name": "ebr_pax_metal",
+    "mapTo": "ebr_pax_metal",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "289284c8-7b15-53d2-8240-aaf9d91660d3",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.55,
+          0.57,
+          0.6,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.45
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_tyre": {
+    "name": "ebr_pax_tyre",
+    "mapTo": "ebr_pax_tyre",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "bc9f7da9-2de0-527a-b14f-7cd8e02b9532",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.03,
+          0.03,
+          0.03,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.9
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_pram": {
+    "name": "ebr_pax_pram",
+    "mapTo": "ebr_pax_pram",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "f486ae7d-7745-5549-8803-5ba1870a3447",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.16,
+          0.2,
+          0.32,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.7
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "ebr_pax_bag": {
+    "name": "ebr_pax_bag",
+    "mapTo": "ebr_pax_bag",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "54b9f834-af02-55ce-8615-88d348b64dbe",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.32,
+          0.2,
+          0.12,
+          1.0
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.65
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}

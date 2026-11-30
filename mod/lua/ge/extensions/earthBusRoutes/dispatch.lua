@@ -214,7 +214,8 @@ function M.step(t, dt, doorsOpen)
   -- the things that need the bus standing at the stop with the doors open
   if t.phase == 'atStop' then
     local ex = t.extra[t.idx]
-    if ex and ex.wheelchair and not ex.wheelDone and doorsOpen then
+    -- (with the special passengers on, special.lua serves the wheelchair user it announced: ex.special)
+    if ex and ex.wheelchair and not ex.wheelDone and not ex.special and doorsOpen then
       ex.wheelT = ex.wheelT + dt
       if ex.wheelT >= M.WHEEL_S then
         ex.wheelDone = true
@@ -241,7 +242,7 @@ end
 function M.leave(t, i)
   local ex = t.extra and t.extra[i]
   if not ex then return end
-  if ex.wheelchair and not ex.wheelDone then
+  if ex.wheelchair and not ex.wheelDone and not ex.special then
     ex.wheelDone = true
     scoring.adjust(t.score, TEXT.left, { service = -0.05, comfort = -0.03 })
   end
