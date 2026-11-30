@@ -527,4 +527,8 @@ export default {
   "dutyres.reportLate": "{n}분 늦게 탑승",
   "dutyres.done": "운행 {of}회 중 {n}회 완료",
   "duty.livery": "{op} 도색",
+  "note.Bus broke down: replaced": "버스 고장: 교체됨",
+  "note.Bus damaged: replaced": "버스 파손: 교체됨",
+  "note.Passengers without tickets": "승차권 없는 승객",
+  "note.Fare dodgers fined": "무임승차 벌금",
 }

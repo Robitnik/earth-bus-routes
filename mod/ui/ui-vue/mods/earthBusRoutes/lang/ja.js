@@ -527,4 +527,8 @@ export default {
   "dutyres.reportLate": "{n} 分遅れて乗車",
   "dutyres.done": "{of} 運行中 {n} 運行を運転",
   "duty.livery": "{op} 塗装",
+  "note.Bus broke down: replaced": "バス故障：代替",
+  "note.Bus damaged: replaced": "バス損傷：代替",
+  "note.Passengers without tickets": "乗車券のない乗客",
+  "note.Fare dodgers fined": "不正乗車に罰金",
 }

@@ -527,4 +527,8 @@ export default {
   "dutyres.reportLate": "Entrou {n} min atrasado",
   "dutyres.done": "{n} de {of} viagens feitas",
   "duty.livery": "pintura da {op}",
+  "note.Bus broke down: replaced": "Ônibus quebrou: substituído",
+  "note.Bus damaged: replaced": "Ônibus danificado: substituído",
+  "note.Passengers without tickets": "Passageiros sem passagem",
+  "note.Fare dodgers fined": "Caloteiros multados",
 }

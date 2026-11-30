@@ -527,4 +527,8 @@ export default {
   "dutyres.reportLate": "Сели в автобус на {n} мин позже",
   "dutyres.done": "Проехано рейсов: {n} из {of}",
   "duty.livery": "ливрея {op}",
+  "note.Bus broke down: replaced": "Автобус сломался: заменён",
+  "note.Bus damaged: replaced": "Автобус повреждён: заменён",
+  "note.Passengers without tickets": "Пассажиры без билетов",
+  "note.Fare dodgers fined": "Безбилетники оштрафованы",
 }
