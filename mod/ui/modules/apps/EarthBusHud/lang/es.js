@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), es. The ach titles equal the menu's ach.<id>.
 export default {
   text: {
+    "hud.sp.tour": "Excursión turística",
+    "hud.sp.school": "Ruta escolar",
+    "hud.sp.charter": "Encargo",
+    "hud.sp.group": "{n} en el grupo",
+    "hud.sp.visit": "El grupo visita {name} ({min} min)",
+    "hud.sp.bell": "Timbre {time}",
+    "hud.sp.due": "Antes de {time}",
+    "hud.sp.wiki": "Texto: Wikipedia, CC BY-SA 4.0",
+    "hud.sp.osm": "Datos: © OpenStreetMap",
+    "note.Late for school": "Tarde al colegio",
     "hud.idle.plate": "Autobús",
     "hud.idle.text": "Sin viaje. Pulsa Ctrl+Shift+B para elegir una ruta.",
     "hud.armed": "Conduce hasta el inicio",

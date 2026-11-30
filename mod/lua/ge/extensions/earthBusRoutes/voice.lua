@@ -111,6 +111,31 @@ function M.say(data)
   end, { fast = true, total = 10, raw = true })
 end
 
+-- A text of its own (a tour guide about a sight, plan 014): said by the country's voice like a stop, at the place `at` ({ lat, lon }),
+-- without the gong. true when it was asked for.
+function M.sayText(text, at)
+  local t = S.trip
+  if not t or not M.on or not M.supported() or S.state ~= 'ready' or type(text) ~= 'string' or text == '' then return false end
+  local e = { kind = 'text', at = S.clock, clip = nil, failed = false }
+  S.queue[#S.queue + 1] = e
+  while #S.queue > M.QUEUE_MAX do table.remove(S.queue, 1) end
+  local place = at or t.route.stops[math.max(1, t.idx or 1)] or {}
+  M.deps.get('/v1/say?text=' .. enc(text:sub(1, 300)) .. '&gong=0' .. where(place), function(ans, info)
+    if not (ans and ans.body and #ans.body > 44) then
+      e.failed = true
+      log('W', TAG, 'voice: no clip for a text: ' .. tostring(info and info.error))
+      return
+    end
+    local h = ans.headers or {}
+    local id = tostring(h['x-clip'] or ''):gsub('[^%w]', '')
+    if id == '' then id = 'text' .. tostring(math.floor(S.clock * 1000)) end
+    local file = M.DIR .. id .. '.wav'
+    if not (M.deps.exists(file) or M.deps.save(file, ans.body)) then e.failed = true return end
+    e.clip = { path = file, seconds = tonumber(h['x-seconds']) or 8 }
+  end, { fast = true, total = 15, raw = true })
+  return true
+end
+
 function M.frame(dt)
   local t = S.trip
   if not t then return end

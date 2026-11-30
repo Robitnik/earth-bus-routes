@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), zh_Hant.
 export default {
   text: {
+    "hud.sp.tour": "觀光遊",
+    "hud.sp.school": "校車",
+    "hud.sp.charter": "包車",
+    "hud.sp.group": "團體 {n} 人",
+    "hud.sp.visit": "團體正在參觀 {name}（{min} 分鐘）",
+    "hud.sp.bell": "上課鐘 {time}",
+    "hud.sp.due": "{time} 前到達",
+    "hud.sp.wiki": "介紹：維基百科，CC BY-SA 4.0",
+    "hud.sp.osm": "資料：© OpenStreetMap",
+    "note.Late for school": "上學遲到",
     "hud.idle.plate": "公車",
     "hud.idle.text": "目前無行程。按 Ctrl+Shift+B 選擇路線。",
     "hud.armed": "開往起點",

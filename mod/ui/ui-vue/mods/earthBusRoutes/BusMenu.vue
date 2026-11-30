@@ -7,7 +7,7 @@
           <div v-if="whereText" class="where">{{ whereText }}</div>
         </div>
         <nav class="crumbs" aria-label="steps">
-          <button v-if="['lines', 'route', 'build', 'buildStops', 'duty'].includes(screen)" class="crumb" :disabled="busyTrip" @click="go('nearby')">{{ t("crumb.stops") }}</button>
+          <button v-if="['lines', 'route', 'build', 'buildStops', 'duty', 'specials'].includes(screen)" class="crumb" :disabled="busyTrip" @click="go('nearby')">{{ t("crumb.stops") }}</button>
           <template v-if="s && (screen === 'build' || screen === 'buildStops')">
             <span class="sep"></span>
             <button class="crumb" :class="{ on: screen === 'build' }" @click="screen === 'buildStops' && go('build')">{{ t("crumb.build") }}</button>
@@ -84,6 +84,7 @@
               <div class="head-actions">
                 <button v-if="tab === 'near'" class="btn ghost" :disabled="!!(s && s.loading)" @click="call('uiRefresh')">{{ t("refresh") }}</button>
                 <button class="btn slim" :disabled="!!(s && (s.tripActive || s.starting))" :title="t('duty.openHint')" @click="call('uiDutyOpen')">🗒 {{ t("duty.open") }}</button>
+                <button class="btn slim" :disabled="!!(s && (s.tripActive || s.starting))" :title="t('sp.openHint')" @click="call('uiSpecialsOpen')">★ {{ t("sp.open") }}</button>
                 <button class="btn go slim" :disabled="!stations.length && !(s && s.pos)" @click="call('uiBuildStart')">＋ {{ t("build.start") }}</button>
               </div>
             </div>
@@ -418,6 +419,7 @@
         <!-- the dispatcher between the trips, the summary of a shift -->
         <ShiftPage v-else-if="(screen === 'shiftLayover' || screen === 'shiftResult') && s.shift" :s="s" />
         <DutyPage v-else-if="screen === 'duty' && s && s.duty" :s="s" />
+        <SpecialsPage v-else-if="screen === 'specials' && s && s.specials" :s="s" />
 
         <!-- 4. the end of the trip -->
         <section v-else-if="screen === 'result' && s.result" class="result card">
@@ -463,6 +465,7 @@
             <li v-for="(n, i) in s.result.notes" :key="i"><span>{{ noteText(n.text) }}</span><b>{{ n.points }}</b></li>
           </ul>
           <div class="muted small">{{ t("res.totals", { trips: s.result.totals.trips, pax: s.result.totals.passengers }) }}</div>
+          <SpecialResult v-if="s.result.special" :sp="s.result.special" />
           <div v-if="s.result.career" class="career-note">
             <span v-if="s.result.career.earned" class="earned">{{ t("res.credits", { n: s.result.career.earned }) }}</span>
             <span v-if="s.result.career.rankUp" class="earned">{{ t("res.rankUp", { rank: t("rank." + s.result.career.rankUp) }) }}</span>
@@ -499,6 +502,8 @@ import NextTripCard from "./NextTripCard.vue"
 import ShiftStart from "./ShiftStart.vue"
 import ShiftPage from "./ShiftPage.vue"
 import DutyPage from "./DutyPage.vue"
+import SpecialsPage from "./SpecialsPage.vue"
+import SpecialResult from "./SpecialResult.vue"
 import ProfileTab from "./ProfileTab.vue"
 import DepartureBoard from "./DepartureBoard.vue"
 import { useEvents } from "@/services/events"

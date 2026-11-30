@@ -66,11 +66,12 @@ function M.new(plan)
     pressed = false, leftAt = nil,                                                        -- the stop button
   }
   t.score = scoring.new({ difficulty = t.opts.difficulty, bus = not plan.vehicle or plan.vehicle.bus ~= false,
-    planned = #route.stops - t.startIndex + 1 })
+    planned = #route.stops - t.startIndex + 1, weights = plan.weights })
+  t.group = plan.group                -- a fixed group (specials.lua: a tour, a school run, a charter) instead of the passenger model
   t.phase = 'start'                                     -- begins standing at the chosen first stop
   local kind = schedule.kindOf(route, plan.ctx)
   t.kind = kind
-  t.tickets = t.opts.tickets ~= false and kind ~= 'city' and kind ~= 'main'
+  t.tickets = t.opts.tickets ~= false and kind ~= 'city' and kind ~= 'main' and not plan.group
   t.stayed = {}                                         -- stop index -> people left standing there (the figures stay, crowd.lua)
   dispatch.start(t, plan.ctx, function(i) return M.scheduledArrival(t, i) end)
   t.rules = rules.new({ on = t.opts.rules ~= false, left = speedlimit.leftHand(route.limitInfo and route.limitInfo.cc) })
@@ -192,6 +193,7 @@ end
 
 local function makeWaiting(t)
   local i = t.idx
+  if t.group then t.waiting = t.group.board[i] or 0 return end      -- a fixed group: exactly these get on here
   local n = demand.waiting(t.route, t.w, t.central, i, hour(t), weekend(t), sinceLast(t, i),
     { tripId = t.entry and t.entry.trip.id or 0, day = t.day, density = t.opts.density, weather = t.opts.weather })
   t.waiting = dispatch.adjustWaiting(t, i, n)
@@ -227,6 +229,8 @@ local function startStopping(t, sample)
   if delta and delta > 0 then delta = math.max(0, delta - t.waived) end   -- time spent waiting for a connection is not lateness
   t.arrivalDelta = delta
   scoring.arrived(t.score, delta)
+  local due = t.group and t.group.due and t.group.due[t.idx]       -- a school run after the bell
+  if due and t.clock > due then scoring.adjust(t.score, t.group.dueNote or 'Late', { service = -(t.group.duePenalty or 0.2) }) end
   t.requested = false
   connections.arrive(t)
   emit(t, 'arrived', { index = t.idx, stop = M.stop(t), delta = delta })
@@ -283,6 +287,13 @@ local function serve(t, dt, doorsOpen)
   else
     t.timerA = 0
   end
+  -- a group's visit (a tour's sight): all of them off, the look round (the clock moves on by it), only then on again
+  local visit = t.group and t.group.visit and t.group.visit[t.idx]
+  if visit and t.boardLeft > 0 then
+    if t.alightLeft > 0 then return end
+    t.group.seen = t.group.seen or {}
+    if not t.group.seen[t.idx] then t.group.seen[t.idx] = t.elapsed t.clock0 = t.clock0 + visit t.clock = t.clock + visit end
+  end
   -- on
   if t.boardLeft > 0 and not last then
     if #t.onboard >= t.capacity then
@@ -295,7 +306,8 @@ local function serve(t, dt, doorsOpen)
     while t.boardLeft > 0 and t.timer >= demand.BOARD_S and #t.onboard < t.capacity do
       t.timer = t.timer - demand.BOARD_S
       local rand = demand.rng(demand.hashSeed(t.route.id or t.route.ref, t.entry and t.entry.trip.id or 0, t.idx, 'p', t.boarded, t.day))
-      t.onboard[#t.onboard + 1] = demand.destination(t.route, t.w, t.central, t.idx, hour(t), weekend(t), rand)
+      t.onboard[#t.onboard + 1] = t.group and t.group.destOf(t.idx, t.lastBoard + 1)
+        or demand.destination(t.route, t.w, t.central, t.idx, hour(t), weekend(t), rand)
       t.boardLeft = t.boardLeft - 1
       t.boarded = t.boarded + 1
       t.lastBoard = t.lastBoard + 1

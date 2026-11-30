@@ -1,5 +1,6 @@
 import base from "../../mod/ui/modules/apps/EarthBusHud/mockdata/snapshot.json"
 import { shiftMenuStates, shiftHudStates } from "./mocks_shift.js"
+import { specialsMenuStates, specialsHudStates } from "./mocks_specials.js"
 const clone = o => JSON.parse(JSON.stringify(o))
 
 export const HUD_STATES = {
@@ -245,6 +246,8 @@ Object.assign(MENU_STATES, {
 // plan 006 B: the shift pages
 Object.assign(HUD_STATES, shiftHudStates(base))
 Object.assign(MENU_STATES, shiftMenuStates(common2, stations, sel, route, start))
+Object.assign(HUD_STATES, specialsHudStates(base))
+Object.assign(MENU_STATES, specialsMenuStates(common2, stations))
 // ---- the career (plan 006, stage E)
 const ACH_IDS = ["first_trip", "trips_10", "trips_100", "on_time_all", "night_line", "km_100_trip", "km_1000", "towns_10", "towns_50", "countries_3", "transfers_10", "smooth_trip",
   "smooth_shift", "first_s", "ghost_beat", "pax_1000", "records_5", "regional_10", "city_20", "first_shift", "shifts_10", "rank_driver", "rank_experienced", "rank_mentor", "credits_5000"]

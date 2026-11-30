@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), fr: see en.js.
 export default {
   text: {
+    "hud.sp.tour": "Visite touristique",
+    "hud.sp.school": "Ramassage scolaire",
+    "hud.sp.charter": "Location",
+    "hud.sp.group": "{n} dans le groupe",
+    "hud.sp.visit": "Le groupe visite {name} ({min} min)",
+    "hud.sp.bell": "Sonnerie {time}",
+    "hud.sp.due": "Avant {time}",
+    "hud.sp.wiki": "Texte : Wikipédia, CC BY-SA 4.0",
+    "hud.sp.osm": "Données : © OpenStreetMap",
+    "note.Late for school": "En retard à l'école",
     "hud.idle.plate": "Bus",
     "hud.idle.text": "Aucune course. Appuyez sur Ctrl+Shift+B pour choisir une ligne.",
     "hud.armed": "Rendez-vous au départ",

@@ -20,6 +20,7 @@ function M.new(opts)
     harshSec = 0, drivenSec = 0, harshLong = 0, harshLat = 0,
     doorEvents = 0, doorSec = 0, collisions = 0, speedingSec = 0,
     fare = opts.fare or 1.5, revenue = 0, notes = {},
+    weights = opts.weights,                  -- a special trip weighs the parts its own way (specials.lua); nil: M.WEIGHTS
   }
 end
 
@@ -86,7 +87,8 @@ function M.adjust(s, text, parts)
   s.adj = s.adj or { service = 0, comfort = 0 }
   s.adj.service = s.adj.service + (parts.service or 0)
   s.adj.comfort = s.adj.comfort + (parts.comfort or 0)
-  note(s, text, math.floor((parts.service or 0) * M.WEIGHTS.service + (parts.comfort or 0) * M.WEIGHTS.comfort + 0.5))
+  local W = s.weights or M.WEIGHTS
+  note(s, text, math.floor((parts.service or 0) * W.service + (parts.comfort or 0) * W.comfort + 0.5))
 end
 
 -- A ticket sold by the driver (suburban and intercity lines): its price goes into the revenue
@@ -143,7 +145,7 @@ function M.result(s)
   local safety = clamp01(1 - 0.2 * s.doorEvents - 0.15 * s.collisions - 0.01 * s.speedingSec - (s.signalMisses or 0) * M.NO_SIGNAL_POINTS / M.WEIGHTS.safety)
   local parts = { punctuality = punctuality, service = service, comfort = comfort, safety = safety }
   local points = 0
-  for k, w in pairs(M.WEIGHTS) do points = points + w * parts[k] end
+  for k, w in pairs(s.weights or M.WEIGHTS) do points = points + w * parts[k] end
   if not s.bus then points = points * 0.5 end
   points = math.floor(points + 0.5)
   local grade = 'D'

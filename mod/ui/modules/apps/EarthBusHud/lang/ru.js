@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), ru: see en.js.
 export default {
   text: {
+    "hud.sp.tour": "Обзорная экскурсия",
+    "hud.sp.school": "Школьный рейс",
+    "hud.sp.charter": "Заказ",
+    "hud.sp.group": "в группе: {n}",
+    "hud.sp.visit": "Группа осматривает {name} ({min} мин)",
+    "hud.sp.bell": "Звонок {time}",
+    "hud.sp.due": "Прибыть до {time}",
+    "hud.sp.wiki": "Текст: Википедия, CC BY-SA 4.0",
+    "hud.sp.osm": "Данные: © OpenStreetMap",
+    "note.Late for school": "Опоздание в школу",
     "hud.idle.plate": "Автобус",
     "hud.idle.text": "Рейса нет. Нажмите Ctrl+Shift+B, чтобы выбрать маршрут.",
     "hud.armed": "Доедьте до начала",

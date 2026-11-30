@@ -47,6 +47,7 @@ local inspection = require('earthBusRoutes/inspection')     -- the ticket inspec
 local paxopts = require('earthBusRoutes/paxopts')           -- plan 011: the switches of the people at the stops, the specials, the sounds
 local paxrun = require('earthBusRoutes/paxrun')             -- plan 011: the figures at the stops and the sounds of the cabin
 local boardrun = require('earthBusRoutes/boardrun')         -- departure boards at the stops: electronic at stations, paper at stops (plan 015)
+local specialrun = require('earthBusRoutes/specialrun')     -- tours with a guide, school runs, charters (plan 014)
 
 local S = {
   earth = false, reason = 'not checked', warned = false,
@@ -201,6 +202,7 @@ local function buildModel()
   model.stats = S.stats
   model.shift = shiftrun.model()
   model.duty = dutyrun.model()
+  model.specials = specialrun.model()
   model.career = { on = careerOn() }
   if S.profileOpen and careerOn() then model.profile = careersvc.model() end
   model.find = M.findModel()
@@ -1695,6 +1697,7 @@ end
 
 local function finishTrip(t)
   local res = trip.result(t)
+  pcall(specialrun.onResult, t, res)           -- a special trip (plan 014): its pay replaces the fares, res.special for the page
   -- for the career's achievements: connections waited for (stage C) and the time won on the ghost (stage D, + = faster)
   res.transfersWaited = res.counts and res.counts.connections or 0
   local okGs, gs = pcall(ghostrun.state)
@@ -1710,6 +1713,7 @@ local function finishTrip(t)
     minutes = math.floor((t.clock - t.clock0) / 60 + 0.5), canReverse = back ~= nil and back ~= false,
     totals = { trips = stats.trips, passengers = stats.passengers, points = stats.points },
     scheduled = t.entry ~= nil, canContinue = #t.route.stops > 0, custom = t.route.custom or false,
+    special = res.special,
   }
   S.result.ghostNew = (okGhost and ghostNew == true) or nil
   S.result.career = careerNews          -- { earned (credits), unlocked (achievement ids), rankUp }
@@ -1818,6 +1822,7 @@ local function hudOf(t)
   pcall(detour.hud, t, h)                   -- the detour's banner, the closed stops of the list (plan 012)
   h.breakdown = breakrun.hud(t)
   h.inspection = inspection.hud(t)
+  h.special = specialrun.hud(t)
   return h
 end
 
@@ -1980,6 +1985,7 @@ function M.onUpdate(dtReal, dtSim)
   shiftrun.frame(dtReal or 0, dtSim or 0)
   dutyrun.frame(dtReal or 0)
   breakrun.update(dtReal or 0)
+  specialrun.frame(dtReal or 0, dtSim or 0)
   busnetrun.frame(dtReal or 0)
   voice.frame(dtReal or 0)
   fleetrun.frame(dtReal or 0)
@@ -2047,6 +2053,7 @@ function M.onBeamNGEarthTeleported()
   if S.armed then M.uiCancelArmed(true) world.toast(texts.t('driveCancelledTeleport'), 4) guihooks.trigger('EarthBusRoutesHud', { idle = true }) end
   if S.trip then M.uiCancelTrip() world.toast(texts.t('cancelledTeleport'), 4) end
   shiftrun.onTeleport()
+  specialrun.onTeleport()
   busnetrun.onTeleport()
   fleetrun.onTeleport()
   pcall(boardrun.clear)
@@ -2093,6 +2100,8 @@ shiftrun.attach(M, S, { publish = publish, loadRoute = loadRoute, beginTrip = be
   dutyWalk = function(sh, dtReal, dtSim) dutyrun.walkFrame(sh, dtReal, dtSim) end,
   dutyWalkHud = function(sh) return dutyrun.walkHud(sh) end,
   dutySwapInfo = function() return dutyrun.swapInfo() end })
+specialrun.attach(M, S, { publish = publish, makeRoute = makeRoute, beginTrip = beginTrip, goPlay = goPlay, stationsAround = stationsAround,
+  mainStation = mainStation, tripOpts = tripOpts })
 dutyrun.attach(M, S, { publish = publish, loadRoute = loadRoute, currentTrips = currentTrips, beginTrip = beginTrip, goPlay = goPlay,
   stationsAround = stationsAround, mainStation = mainStation, tripOpts = tripOpts,
   shiftStartDuty = function(plan, d, go) shiftrun.startDuty(plan, d, go) end })

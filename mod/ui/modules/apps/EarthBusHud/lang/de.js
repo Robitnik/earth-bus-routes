@@ -1,6 +1,16 @@
 // The HUD's texts, de: see en.js.
 export default {
   text: {
+    "hud.sp.tour": "Rundfahrt",
+    "hud.sp.school": "Schulbus",
+    "hud.sp.charter": "Charter",
+    "hud.sp.group": "{n} in der Gruppe",
+    "hud.sp.visit": "Die Gruppe besichtigt {name} ({min} min)",
+    "hud.sp.bell": "Läuten {time}",
+    "hud.sp.due": "Bis {time}",
+    "hud.sp.wiki": "Text: Wikipedia, CC BY-SA 4.0",
+    "hud.sp.osm": "Daten: © OpenStreetMap",
+    "note.Late for school": "Zu spät zur Schule",
     "hud.idle.plate": "Bus",
     "hud.idle.text": "Keine Fahrt. Drücke Ctrl+Shift+B, um eine Strecke zu wählen.",
     "hud.armed": "Fahr zum Start",

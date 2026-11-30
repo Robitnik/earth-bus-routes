@@ -1,6 +1,16 @@
 // The HUD's texts (text) and the titles of the achievements (ach), ja.
 export default {
   text: {
+    "hud.sp.tour": "観光ツアー",
+    "hud.sp.school": "スクールバス",
+    "hud.sp.charter": "貸切",
+    "hud.sp.group": "団体 {n} 人",
+    "hud.sp.visit": "一行が {name} を見学中（{min} 分）",
+    "hud.sp.bell": "始業 {time}",
+    "hud.sp.due": "{time} までに到着",
+    "hud.sp.wiki": "文章：Wikipedia、CC BY-SA 4.0",
+    "hud.sp.osm": "データ：© OpenStreetMap",
+    "note.Late for school": "始業に遅刻",
     "hud.idle.plate": "バス",
     "hud.idle.text": "便はありません。Ctrl+Shift+B で路線を選択。",
     "hud.armed": "始発まで運転",
