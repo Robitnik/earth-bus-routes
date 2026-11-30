@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1
+
+Fixes of what was seen in the game on 0.15.0 (the stop boards show, upright and readable):
+
+- **Two boards at one stop.** One line knew the stop by its name, another the same stop without one ("Stop 1"), and each got a board. A stop without a name of its own now joins the named stop it stands at (within 30 m), and there is one electronic board per place: the others within 80 m (150 m of a mapped bus station) get a paper sheet.
+- **Big boards on a city street.** The big electronic board (2.4 m) now stands only at a mapped bus station. A street stop where eight or more lines call (was six) gets a small one (0.9 m) on its own post where the paper sheet would be; every other stop has the paper timetable.
+
 ## 0.15.0
 
 - **People wait at the stops** (plan 011, `docs/new/011_passengers-seen-heard_2026-11-30.md`). When the bus is within 150 m of its next stop, the people who wait there stand on the pavement beside the stop's bay: in up to three rows along it, most near the front where the front door stops, looking at the road or at the bus coming. One figure per person, at most 25. They go in one by one as they board (the front ones first), and those who stay (a full bus, a bus that drove off or past) stay standing there until you are 175 m away. People who get off step out by the doors onto the pavement and walk away along it, then they are gone (up to 8 at a time). The figures are our own low-poly people (jacket and trousers, a long coat with a bag, a child; their clothes in muted colours, the same people for the same trip), made by `tools/make_people.py`: the game has no person that can stand in the world as an object. Each is made once when its stop comes near and deleted when it boards; all go when the trip ends, is cancelled or you teleport.

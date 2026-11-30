@@ -13,9 +13,16 @@ local M = {}
 M.NEAR_M = 250             -- a board is made for a stop this near the player ...
 M.FAR_M = 320              -- ... and removed once it is this far (the gap keeps one at the edge from flickering)
 M.MAX_PAPER, M.MAX_BOARD = 6, 2
-M.BIG_LINES = 6            -- a stop where this many lines call counts as a big station without being mapped as one
+M.BIG_LINES = 8            -- a stop of the street (not a mapped bus station) where this many lines call gets a small electronic board
 M.STATION_JOIN_M = 150     -- a stop this near a mapped bus station (osm.groupStops) is part of it
 M.CLUSTER_M = 30           -- stops of one name this near each other are one stop (the two sides of a road are two: more than this apart)
+M.LED_APART_M = 80         -- one electronic board per place: another stop with one this near gets a paper sheet instead
+-- a stop without a name of its own (osm.lua names it "Stop 7"): it joins the named stop it stands at
+local function generic(name)
+  local s = tostring(name or '')
+  return s == '' or s:match('^Stop %d+$') ~= nil
+end
+M.generic = generic
 M.BOARD_ROWS = 8
 M.WITHIN_S = 2 * 3600      -- the board lists what leaves within this
 M.BACK_S = 15              -- a bus that has just left stays listed this long
@@ -33,6 +40,9 @@ M.POST_M, M.POST_H_M = 0.07, 2.0
 M.BOARD_W_M, M.BOARD_H_M, M.BOARD_BOTTOM_M = 2.4, 1.44, 2.3
 M.BOARD_POST_M, M.BOARD_DEPTH_M = 0.18, 0.12
 M.BOARD_CLEAR_M = 6        -- the board stands at least this far from the nearest road's centre line
+-- the small electronic board of a street stop: a panel on the stop's own post, where the paper sheet would be
+M.SMALL_W_M, M.SMALL_H_M, M.SMALL_BOTTOM_M = 0.9, 0.54, 2.0
+M.SMALL_POST_M, M.SMALL_DEPTH_M = 0.08, 0.08
 M.FLIP_V = false           -- the picture's top row is v = 0 (the engine's own mesh convention; unverified in the game: set true if it shows upside down)
 
 -- ---- the language ----------------------------------------------------------------------------------------------------------------
@@ -160,11 +170,22 @@ function M.spots(routes, centre, radius, stations)
     return a.index < b.index
   end)
   local spots = {}
+  -- the named stops first, so that one without a name joins the named stop it stands at (one stop, one board)
+  local named, unnamed = {}, {}
   for _, m in ipairs(list) do
-    local key = fold(m.stop.name)
-    local home
+    if generic(m.stop.name) then unnamed[#unnamed + 1] = m else named[#named + 1] = m end
+  end
+  for _, m in ipairs(unnamed) do named[#named + 1] = m end
+  for _, m in ipairs(named) do
+    local isGeneric = generic(m.stop.name)
+    local key = isGeneric and '' or fold(m.stop.name)
+    local home, homeD
     for _, sp in ipairs(spots) do
-      if sp.fold == key and geo.dist(sp.lat, sp.lon, m.stop.lat, m.stop.lon) <= M.CLUSTER_M then home = sp break end
+      local d = geo.dist(sp.lat, sp.lon, m.stop.lat, m.stop.lon)
+      if d <= M.CLUSTER_M and (sp.fold == key or isGeneric) and (not homeD or d < homeD) then
+        home, homeD = sp, d
+        if not isGeneric then break end
+      end
     end
     if not home then
       home = { fold = key, name = m.stop.name or '', lat = m.stop.lat, lon = m.stop.lon, members = {}, pts = {}, seedLat = m.stop.lat, seedLon = m.stop.lon }
@@ -189,10 +210,35 @@ function M.spots(routes, centre, radius, stations)
       if st.station and st.lat and geo.dist(st.lat, st.lon, sp.lat, sp.lon) <= M.STATION_JOIN_M then mapped = true sp.stationRef = st end
     end
     sp.lines = n
+    -- a big board only at a mapped bus station; a busy street stop gets a small one; every other stop a paper sheet
+    sp.mapped = mapped
     sp.kind = (mapped or n >= M.BIG_LINES) and 'station' or 'stop'
+    sp.small = sp.kind == 'station' and not mapped or nil
     sp.dist = geo.dist(centre.lat, centre.lon, sp.lat, sp.lon)
     -- the key: the name and the cell of 1/3000 degree (about 35 m) the first stop lay in: stable while the same stops are known
     sp.key = ('%s:%s:%d:%d'):format(sp.kind == 'station' and 'b' or 'p', M.fnv(sp.fold), math.floor(sp.seedLat * 3000), math.floor(sp.seedLon * 3000))
+  end
+  -- one electronic board per place (a station's platforms, the two sides of a street): the mapped station's, else the one with most
+  -- lines; the others near it get a paper sheet. Decided before the order by distance, so it does not change as the player moves.
+  local leds = {}
+  for _, sp in ipairs(spots) do if sp.kind == 'station' then leds[#leds + 1] = sp end end
+  table.sort(leds, function(a, b)
+    if (a.mapped and 1 or 0) ~= (b.mapped and 1 or 0) then return a.mapped == true end
+    if a.lines ~= b.lines then return a.lines > b.lines end
+    return a.key < b.key
+  end)
+  local kept = {}
+  for _, sp in ipairs(leds) do
+    local near = false
+    for _, k in ipairs(kept) do
+      if geo.dist(k.lat, k.lon, sp.lat, sp.lon) <= (k.mapped and M.STATION_JOIN_M or M.LED_APART_M) then near = true break end
+    end
+    if near then
+      sp.kind, sp.small = 'stop', nil
+      sp.key = 'p' .. sp.key:sub(2)
+    else
+      kept[#kept + 1] = sp
+    end
   end
   table.sort(spots, function(a, b) if a.dist ~= b.dist then return a.dist < b.dist end return a.key < b.key end)
   return spots
@@ -460,12 +506,15 @@ end
 
 -- The mesh of a board: `x, y` the post's place in metres relative to the object's origin (0, 0), `fe, fn` the way the face looks,
 -- `kind` 'paper' | 'board'. z is relative to the ground under the origin. Returns { parts = { picture part, metal part }, w, h }.
-function M.mesh(kind, fe, fn, pictureMaterial, metalMaterial)
+function M.mesh(kind, fe, fn, pictureMaterial, metalMaterial, small)
   local fx, fy = fe, fn
   local rx, ry = -fy, fx                                -- the viewer's right (looking at the face, against its front)
   local pic, metal = newPart(pictureMaterial), newPart(metalMaterial)
   local w, h, bottom, pw, depth, ph, postH
-  if kind == 'board' then
+  if kind == 'board' and small then
+    w, h, bottom, pw, depth = M.SMALL_W_M, M.SMALL_H_M, M.SMALL_BOTTOM_M, M.SMALL_POST_M, M.SMALL_DEPTH_M
+    postH = bottom
+  elseif kind == 'board' then
     w, h, bottom, pw, depth = M.BOARD_W_M, M.BOARD_H_M, M.BOARD_BOTTOM_M, M.BOARD_POST_M, M.BOARD_DEPTH_M
     postH = bottom
   else

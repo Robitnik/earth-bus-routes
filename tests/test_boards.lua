@@ -75,11 +75,14 @@ end
 
 function T.two_routes_at_one_stop_are_one_spot_and_many_lines_make_a_station()
   local rs = {}
-  for i = 1, 7 do rs[i] = route({ id = 100 + i, ref = tostring(300 + i) }) end
+  for i = 1, 8 do rs[i] = route({ id = 100 + i, ref = tostring(300 + i) }) end
   local sp = boards.spots(rs, CENTRE, 300)
   assert(#sp == 1, 'one stop 1: ' .. #sp)
-  assert(#sp[1].members == 7 and sp[1].lines == 7)
-  assert(sp[1].kind == 'station' and sp[1].key:match('^b:'), 'six or more lines: a station')
+  assert(#sp[1].members == 8 and sp[1].lines == 8)
+  assert(sp[1].kind == 'station' and sp[1].key:match('^b:'), 'eight or more lines: an electronic board')
+  assert(sp[1].small == true, 'a street stop, not a mapped station: the small board on its post')
+  local seven = boards.spots({ table.unpack(rs, 1, 7) }, CENTRE, 300)
+  assert(seven[1].kind == 'stop', 'seven lines of a city street: still the paper sheet')
   local two = boards.spots({ route({ id = 1 }), route({ id = 2, ref = '364' }) }, CENTRE, 300)
   assert(two[1].kind == 'stop' and two[1].lines == 2)
   -- the same line twice (two variants) is one line
@@ -90,11 +93,60 @@ end
 function T.a_mapped_bus_station_makes_its_stops_a_station()
   local st = { name = 'Stop 1', lat = 50.0, lon = 16.0, station = true, platforms = {} }
   local sp = boards.spots({ route() }, CENTRE, 300, { st })
-  assert(sp[1].kind == 'station')
+  assert(sp[1].kind == 'station' and not sp[1].small, 'a mapped bus station: the big board')
   local far = boards.spots({ route() }, CENTRE, 300, { { name = 'x', lat = 50.1, lon = 16.0, station = true, platforms = {} } })
   assert(far[1].kind == 'stop', 'a station 11 km away is no concern of this stop')
   local plain = boards.spots({ route() }, CENTRE, 300, { { name = 'x', lat = 50.0, lon = 16.0, station = false, platforms = {} } })
   assert(plain[1].kind == 'stop', 'a platform group of fewer than three is not a station')
+end
+
+-- seen in the game (Vinnytsia, 2026-11-30): one line had the stop by its name, another the same stop without one ("Stop 1"),
+-- and the stop got two big boards side by side
+function T.a_stop_without_a_name_joins_the_named_stop_it_stands_at()
+  local named = route({ id = 1, ref = '29A' })
+  named.stops[1].name = 'Vul. Mykoly Vashchuka'
+  local bare = route({ id = 2, ref = '10' })
+  bare.stops[1].lat = bare.stops[1].lat + 8 / 111195     -- 8 m away, no name of its own
+  local sp = boards.spots({ named, bare }, CENTRE, 300)
+  assert(#sp == 1, 'one stop: ' .. #sp)
+  assert(sp[1].name == 'Vul. Mykoly Vashchuka' and sp[1].lines == 2)
+  -- a stop without a name far from any other stays a stop of its own
+  bare.stops[1].lat = bare.stops[1].lat + 60 / 111195
+  local apart = boards.spots({ named, bare }, CENTRE, 300)
+  assert(#apart == 2)
+  assert(boards.generic('Stop 12') and boards.generic('') and boards.generic(nil) and not boards.generic('Stop Hronov'))
+end
+
+function T.one_electronic_board_per_place()
+  -- eight lines on each side of the street, 20 m apart, under two names: one small board, a paper sheet on the other side
+  local rs = {}
+  for i = 1, 8 do
+    local a = route({ id = 100 + i, ref = tostring(300 + i) })
+    a.stops[1].name = 'Market'
+    local b = route({ id = 200 + i, ref = tostring(300 + i) })
+    b.stops[1].name = 'Market square'
+    b.stops[1].lat = b.stops[1].lat + 20 / 111195
+    rs[#rs + 1] = a rs[#rs + 1] = b
+  end
+  local sp = boards.spots(rs, CENTRE, 300)
+  assert(#sp == 2, #sp)
+  local led, paper = 0, 0
+  for _, s in ipairs(sp) do
+    if s.kind == 'station' then led = led + 1 assert(s.key:match('^b:')) else paper = paper + 1 assert(s.key:match('^p:')) end
+  end
+  assert(led == 1 and paper == 1, led .. ' ' .. paper)
+  -- at a mapped station the station's own board is the one, the busy stop next to it gets paper
+  local st = { name = 'Bus station', lat = 50.0, lon = 16.0, station = true, platforms = {} }
+  local withStation = boards.spots(rs, CENTRE, 300, { st })
+  local big = 0
+  for _, s in ipairs(withStation) do if s.kind == 'station' then big = big + 1 assert(not s.small) end end
+  assert(big == 1, big)
+end
+
+function T.the_small_board_is_smaller_than_the_stations()
+  local small = boards.mesh('board', 0, 1, 'p', 'm', true)
+  local big = boards.mesh('board', 0, 1, 'p', 'm')
+  assert(small.w < big.w / 2 and small.h < big.h / 2, small.w .. ' ' .. big.w)
 end
 
 function T.the_two_sides_of_a_road_stay_two_spots()

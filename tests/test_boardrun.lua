@@ -120,13 +120,13 @@ function T.at_most_six_papers_and_two_boards()
   local S, pose, rec = setup()
   local mx = 111195 * math.cos(math.rad(50))
   local rs = {}
-  -- twelve lines: the first stop of six of them is one hub, of the other six another hub 100 m away (stations: six lines each);
+  -- sixteen lines: the first stop of eight of them is one hub, of the other eight another hub 100 m away (eight lines each: boards);
   -- the second stop of each is a stop of its own, within 200 m of the player
-  for i = 1, 12 do
+  for i = 1, 16 do
     local r = route({ id = 200 + i, ref = tostring(i) })
     r.stops = {}
     local lat = 50.0 - 6 / 111195
-    r.stops[1] = { id = 5000 + i, name = i <= 6 and 'Hub' or 'Hub2', lat = lat, lon = 16.0 + (i <= 6 and 5 or 105) / mx, along = i <= 6 and 5 or 105, off = 6, index = 1 }
+    r.stops[1] = { id = 5000 + i, name = i <= 8 and 'Hub' or 'Hub2', lat = lat, lon = 16.0 + (i <= 8 and 5 or 105) / mx, along = i <= 8 and 5 or 105, off = 6, index = 1 }
     r.stops[2] = { id = 6000 + i, name = 'Place ' .. i, lat = lat, lon = 16.0 + (i * 15) / mx, along = i * 15, off = 6, index = 2 }
     r.stops[3] = { id = 7000 + i, name = 'End ' .. i, lat = lat, lon = 16.0 + 3000 / mx, along = 3000, off = 6, index = 3 }
     rs[#rs + 1] = r
@@ -220,7 +220,7 @@ end
 function T.an_electronic_board_is_made_at_a_station_and_drawn_again_when_it_changes()
   local S, pose, rec = setup()
   local rs = {}
-  for i = 1, 6 do rs[i] = route({ id = 300 + i, ref = tostring(300 + i) }) S.routes[300 + i] = rs[i] end
+  for i = 1, 8 do rs[i] = route({ id = 300 + i, ref = tostring(300 + i) }) S.routes[300 + i] = rs[i] end
   S.trip = { route = rs[1] }
   local now = 8 * 3600
   boardrun.deps.nowSec = function() return now end

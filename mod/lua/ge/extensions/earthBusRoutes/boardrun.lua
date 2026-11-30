@@ -186,7 +186,8 @@ end
 
 local function makeOne(sp, routes)
   local kind = sp.kind == 'station' and 'board' or 'paper'
-  local spot = kind == 'board' and boards.boardSpot(sp) or boards.paperSpotOf(sp)
+  -- a station's big board stands in its yard; a street stop's small one on the stop's post, where a paper sheet would be
+  local spot = (kind == 'board' and not sp.small) and boards.boardSpot(sp) or boards.paperSpotOf(sp)
   if not spot then st.bad[sp.key] = true return end
   -- the ground under the post first (the tiles round the player may not be there yet: tried again at the next check, with nothing written)
   local x, y, z = M.deps.bw.ground(spot.lat, spot.lon, M.deps.refZ())
@@ -213,7 +214,7 @@ local function makeOne(sp, routes)
     local ok, why = drawBoard(b, routes)
     if not ok then if why then st.bad[sp.key] = true end return end
   end
-  local mesh = boards.mesh(kind, spot.fe, spot.fn, bw.slotName(slot), bw.METAL)
+  local mesh = boards.mesh(kind, spot.fe, spot.fn, bw.slotName(slot), bw.METAL, sp.small)
   if not M.deps.bw.ensureMetal() then st.bad[sp.key] = true return end
   local h, err = M.deps.bw.spawn(mesh.parts, x, y, z)
   if not h then M.deps.bw.disable(err) return end
