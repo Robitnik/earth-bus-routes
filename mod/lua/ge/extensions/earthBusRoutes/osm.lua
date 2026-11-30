@@ -485,6 +485,11 @@ function M.parseRoute(data)
   local plats, poss = {}, {}
   local gt = type(rel.gtfs) == 'table' and rel.gtfs or nil      -- a line of the timetables: the stops come with their times
   local nth = 0
+  -- a line of the route database: the member's role says what it is. Data service 0.14.0 and older tagged every stop of such a
+  -- line as a platform, so a line that lists the stop position (role "stop", no name) and the platform of each stop had them all
+  -- as stops ("Stop 19", "Lisopark", "Stop 21", ...: two bays at every stop, seen in Vinnytsia). Its times are per member.
+  local fromDb = tags['bus_routes:source'] == 'routedb'
+  local nodeIdx = 0
   for _, m in ipairs(rel.members or {}) do
     if m.type == 'node' or (m.type == 'way' and (m.role or ''):sub(1, 8) == 'platform') then
       local el = byId[m.type .. m.ref]
@@ -493,12 +498,17 @@ function M.parseRoute(data)
       if not lat and el then lat, lon = elemPoint(el) end
       if not lat and m.geometry and m.geometry[1] then lat, lon = m.geometry[1].lat, m.geometry[1].lon end
       local kind = nodeKind(etags, m.role)
+      if m.type == 'node' then nodeIdx = nodeIdx + 1 end
+      if fromDb and kind ~= 'station' then
+        local role = m.role or ''
+        if role:sub(1, 4) == 'stop' then kind = 'stop' elseif role:sub(1, 8) == 'platform' then kind = 'platform' end
+      end
       if lat and kind then
         local s = { id = m.ref, name = etags.name, lat = lat, lon = lon, role = m.role or '',
           onRequest = etags.request_stop == 'yes' or nil }          -- a request stop: the bus stops only when somebody asks (the LED board says so)
         if kind == 'platform' then
           nth = nth + 1
-          s.gtfsOff = gt and gt.offs and tonumber(gt.offs[nth]) or nil
+          s.gtfsOff = gt and gt.offs and tonumber(gt.offs[fromDb and nodeIdx or nth]) or nil
           plats[#plats + 1] = s
         else poss[#poss + 1] = s end
       end

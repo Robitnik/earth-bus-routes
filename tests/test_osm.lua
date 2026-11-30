@@ -417,4 +417,32 @@ function T.a_line_of_the_route_database_is_a_route_with_real_times()
   assert(r.gtfsStarts['1'] and r.gtfsStarts['6'] and r.gtfsStarts['7'], 'every weekday has a list')
 end
 
+-- Data service 0.14.0 and older tagged every stop of a database line a platform; a line that lists the stop position (role
+-- "stop", no name) and the platform of each stop had both as stops (Vinnytsia 29A: "Stop 19", "Lisopark", "Stop 21", ...).
+function T.a_database_line_with_stop_positions_has_one_stop_per_stop()
+  local plat = { highway = 'bus_stop', public_transport = 'platform', bus = 'yes' }
+  local function tagged(name) local t = {} for k, v in pairs(plat) do t[k] = v end t.name = name return t end
+  local data = { elements = {
+    { type = 'relation', id = 9, tags = { type = 'route', route = 'bus', ref = '29A', ['bus_routes:source'] = 'routedb',
+        ['public_transport:version'] = '2' },
+      members = {
+        { type = 'way', ref = 1, role = '', geometry = { { lat = 49.2340, lon = 28.400 }, { lat = 49.2340, lon = 28.440 } } },
+        { type = 'node', ref = 11, role = 'stop', lat = 49.23405, lon = 28.405 },
+        { type = 'node', ref = 12, role = 'platform', lat = 49.23395, lon = 28.405 },
+        { type = 'node', ref = 21, role = 'stop', lat = 49.23405, lon = 28.420 },
+        { type = 'node', ref = 22, role = 'platform', lat = 49.23395, lon = 28.420 },
+        { type = 'node', ref = 31, role = 'stop', lat = 49.23405, lon = 28.435 },
+        { type = 'node', ref = 32, role = 'platform', lat = 49.23395, lon = 28.435 } } },
+    { type = 'node', id = 11, lat = 49.23405, lon = 28.405, tags = plat },
+    { type = 'node', id = 12, lat = 49.23395, lon = 28.405, tags = tagged('Tekhnichnyi universytet') },
+    { type = 'node', id = 21, lat = 49.23405, lon = 28.420, tags = plat },
+    { type = 'node', id = 22, lat = 49.23395, lon = 28.420, tags = tagged('Lisopark') },
+    { type = 'node', id = 31, lat = 49.23405, lon = 28.435, tags = plat },
+    { type = 'node', id = 32, lat = 49.23395, lon = 28.435, tags = tagged('Palats shkoliariv') } } }
+  local r = assert(osm.parseRoute(data))
+  assert(#r.stops == 3, 'three stops, not six: ' .. #r.stops)
+  assert(r.stops[2].name == 'Lisopark', tostring(r.stops[2].name))
+  for _, s in ipairs(r.stops) do assert(not s.name:match('^Stop %d+$'), s.name) end
+end
+
 return T

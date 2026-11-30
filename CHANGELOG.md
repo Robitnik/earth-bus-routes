@@ -5,6 +5,7 @@
 Fixes of what was seen in the game on 0.15.0 (the stop boards show, upright and readable):
 
 - **Two boards at one stop.** One line knew the stop by its name, another the same stop without one ("Stop 1"), and each got a board. A stop without a name of its own now joins the named stop it stands at (within 30 m), and there is one electronic board per place: the others within 80 m (150 m of a mapped bus station) get a paper sheet.
+- **Two stops at every stop on some lines** (Vinnytsia 29A: "Stop 19", "Lisopark", "Stop 21", ... and two bays side by side). A line of the route database that lists both the stop position on the road (no name) and the platform of each stop had both as stops: the data service tagged every stop of such a line a platform. The add-on now goes by the member's role for database lines (so it is fixed with data service 0.14.0 too), and data service 0.14.1 tags the stop position as one. Line 29A has its 30 named stops again, not 61.
 - **Big boards on a city street.** The big electronic board (2.4 m) now stands only at a mapped bus station. A street stop where eight or more lines call (was six) gets a small one (0.9 m) on its own post where the paper sheet would be; every other stop has the paper timetable.
 
 ## 0.15.0

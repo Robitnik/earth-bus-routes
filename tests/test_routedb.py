@@ -180,6 +180,27 @@ class Db(unittest.TestCase):
         (pathlib.Path(self.tmp.name) / "data" / "CZ" / "tiles" / f"{TY}_{TX}.json").unlink()
         self.assertIsNone(self.db.nearby(LAT + 0.002, LON + 0.002, 650))
 
+    def test_a_stop_position_of_a_line_is_not_tagged_a_platform(self):
+        # seen in Vinnytsia (line 29A): the line lists the stop position (role "stop", no name) and the platform of each stop;
+        # tagged both as platforms, the mod had two stops at every stop
+        root = pathlib.Path(self.tmp.name)
+        (root / "data" / "CZ" / "routes" / "009").mkdir(parents=True, exist_ok=True)
+        line = {"v": 1, "id": 9, "cc": "CZ", "mode": "bus", "t": {"ref": "9", "route": "bus"},
+                "ways": [{"g": encode([(50.0, 16.0), (50.006, 16.006)])}],
+                "stops": [{"s": 11, "r": "stop", "la": 50.001, "lo": 16.001}, {"s": 12, "r": "platform", "la": 50.0011, "lo": 16.0011, "n": "Alpha"},
+                          {"s": 21, "r": "stop_entry_only", "la": 50.005, "lo": 16.005}, {"s": 22, "r": "platform", "la": 50.0051, "lo": 16.0051, "n": "Beta"}],
+                "src": [{"k": "osm"}]}
+        (root / "data" / "CZ" / "routes" / "009" / "9.json").write_text(json.dumps(line), encoding="utf-8")
+        got = self.db.find
+        self.db.find = lambda rid, online=True: (0, "CZ", line) if rid == 9 else got(rid, online)
+        data = json.loads(self.db.route(9))
+        tags = {e["id"]: e["tags"] for e in data["elements"][1:] if e["type"] == "node"}
+        self.assertEqual(tags[11].get("public_transport"), "stop_position")
+        self.assertNotIn("highway", tags[11])
+        self.assertEqual(tags[21].get("public_transport"), "stop_position")
+        self.assertEqual(tags[12].get("public_transport"), "platform")
+        self.assertEqual(tags[22]["name"], "Beta")
+
     def test_route_answer_has_the_shape_the_mod_reads(self):
         data = json.loads(self.db.route(7))
         rel = data["elements"][0]

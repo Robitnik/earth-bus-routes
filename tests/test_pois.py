@@ -206,7 +206,7 @@ class Pois(unittest.TestCase):
             info = json.loads(c.getresponse().read())
             c.close()
             self.assertIn("pois", info["features"])
-            self.assertEqual(info["version"], "0.14.0")
+            self.assertEqual(info["version"], d.VERSION)
         finally:
             httpd.shutdown()
             httpd.server_close()
