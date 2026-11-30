@@ -151,6 +151,11 @@ function M.shift(pid, start, day, mins, cb)
   M.get(('/v1/shift?pid=%d&start=%d&day=%d&mins=%d'):format(math.floor(pid), math.floor(start), math.floor(day), math.floor(mins)), cb, { urgent = true, total = 30, keep = true })
 end
 function M.depot(lat, lon, cb) M.get(('/v1/depot?lat=%.4f&lon=%.4f'):format(lat, lon), cb, { urgent = true, total = 120, keep = true }) end
+-- special trips (plan 014, service 0.14+, has('pois')): the sights (with the guide's texts in the country's language), schools and
+-- venues round a point. Asked while the specials page is open only (dropped when the menu closes).
+function M.pois(lat, lon, ui, cb)
+  M.get(('/v1/pois?lat=%.4f&lon=%.4f&ui=%s'):format(lat, lon, http.urlencode(tostring(ui or 'en'))), cb, { urgent = true, total = 150 })
+end
 -- the lines arriving at the stop at (lat, lon) within a few minutes of `t` (s from midnight) on weekday `day`, `ref` left out
 -- (transfers: from the service's timetables, answered at once)
 function M.connections(lat, lon, t, day, ref, cb)

@@ -392,6 +392,17 @@ function M.vehicleInfo(veh)
   return info
 end
 
+-- The model and configuration of the player's vehicle (plan 014: does a group fit it?): model key, configuration (the .pc file's name)
+function M.vehicleModel(veh)
+  veh = veh or M.vehicle()
+  if not veh then return nil end
+  local ok, model = pcall(function() return veh:getJBeamFilename() end)
+  if not ok or type(model) ~= 'string' then model = veh.jbeam end
+  local cfg = veh.partConfig
+  if type(cfg) == 'string' then cfg = cfg:match('([^/\\]+)%.pc$') or cfg:match('([^/\\]+)$') else cfg = nil end
+  return model, cfg
+end
+
 -- electrics.values.dooropen of the bus controller (citybus and the mods built on it): 1 while a door is open
 function M.watchDoors(veh)
   local b = rawget(_G, 'core_vehicleBridge')
