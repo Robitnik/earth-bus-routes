@@ -73,7 +73,7 @@ import wave
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.13.2"
+VERSION = "0.13.3"
 APP = "earth-bus-routes-data"
 PORT = 47630
 UA = f"{APP}/{VERSION} (+https://github.com/Robitnik/earth-bus-routes)"   # Overpass refuses clients without one
@@ -2703,7 +2703,40 @@ PHRASES = {
               "nextEnd": "Next stop: {s}. This bus terminates there."},
     "en_US": {"at": "{s}.", "end": "{s}. This is the last stop.", "next": "Next stop: {s}.", "nextEnd": "Next stop: {s}, the last stop."},
 }
-SAY_KINDS = ("at", "end", "next", "nextEnd")
+# "detour" (0.13.3, plan 012): the dispatcher sent the bus round a closed road; {s} is the stops it does not call at (several names
+# joined by commas), said once when the detour begins. Worded so one stop or three read the same.
+DETOUR = {
+    "uk": "Увага! Через перекриття дороги автобус їде об'їздом і тимчасово не зупиняється: {s}.",
+    "cs": "Pozor, z důvodu uzavírky jede autobus objížďkou. Bez obsluhy zastávek: {s}.",
+    "sk": "Pozor, z dôvodu uzávierky ide autobus obchádzkou. Bez obsluhy zastávok: {s}.",
+    "pl": "Uwaga, z powodu zamknięcia drogi autobus jedzie objazdem. Nie obsługuje przystanków: {s}.",
+    "de": "Achtung: Wegen einer Straßensperrung fährt der Bus eine Umleitung. Nicht bedient werden: {s}.",
+    "de_AT": "Achtung: Wegen einer Straßensperre fährt der Bus eine Umleitung. Nicht bedient werden: {s}.",
+    "hu": "Figyelem! Útlezárás miatt a busz terelőúton közlekedik. Nem érinti: {s}.",
+    "ro": "Atenție! Din cauza închiderii drumului, autobuzul circulă pe un traseu ocolitor. Nu oprește în stațiile: {s}.",
+    "fr": "Attention : en raison d'une fermeture de route, le bus est dévié. Arrêts non desservis : {s}.",
+    "nl": "Let op: wegens een wegafsluiting rijdt de bus een omleiding. Niet bediend: {s}.",
+    "nl_BE": "Let op: wegens een wegafsluiting rijdt de bus een omleiding. Niet bediend: {s}.",
+    "it": "Attenzione: per la chiusura della strada l'autobus è deviato. Fermate non servite: {s}.",
+    "es": "Atención: por un corte de calle, el autobús circula desviado. Paradas sin servicio: {s}.",
+    "pt": "Atenção: devido ao corte da estrada, o autocarro segue um desvio. Paragens sem serviço: {s}.",
+    "sv": "Observera: på grund av en avstängd väg kör bussen en omväg. Trafikeras inte: {s}.",
+    "da": "Bemærk: på grund af en spærret vej kører bussen en omvej. Betjenes ikke: {s}.",
+    "no": "Merk: på grunn av en stengt vei kjører bussen en omkjøring. Betjenes ikke: {s}.",
+    "fi": "Huomio: tiesulun vuoksi bussi ajaa kiertotietä. Ei pysähdy: {s}.",
+    "et": "Tähelepanu: teesulu tõttu sõidab buss ümbersõiduga. Ei peatu: {s}.",
+    "lv": "Uzmanību! Ceļa slēgšanas dēļ autobuss brauc pa apvedceļu. Neapstājas: {s}.",
+    "lt": "Dėmesio! Dėl uždaryto kelio autobusas važiuoja aplinkkeliu. Nestoja: {s}.",
+    "sl": "Pozor! Zaradi zaprte ceste avtobus vozi po obvozu. Ne ustavlja na: {s}.",
+    "hr": "Pozor! Zbog zatvorene ceste autobus vozi obilaznicom. Ne staje na: {s}.",
+    "bg": "Внимание! Поради затворен път автобусът се движи по обходен маршрут. Не спира на: {s}.",
+    "el": "Προσοχή! Λόγω κλεισίματος του δρόμου το λεωφορείο κινείται από παράκαμψη. Δεν εξυπηρετούνται: {s}.",
+    "en_GB": "Please note: because of a road closure, this bus is on diversion. It will not call at {s}.",
+    "en_US": "Attention: due to a road closure, this bus is on a detour and will not stop at {s}.",
+}
+for _lang, _text in DETOUR.items():
+    PHRASES[_lang]["detour"] = _text
+SAY_KINDS = ("at", "end", "next", "nextEnd", "detour")
 SAY_MAX_CHARS = 300
 # the short forms of stop names, read out in full (a voice reads "nám." as "nam"): [(pattern, replacement)] per language
 _UP = "A-ZÁÄČĎÉĚÍĹĽŇÓÔŔŘŠŤÚŮÝŽ"
@@ -3552,6 +3585,7 @@ DEPOT_CELL_DEG = 0.05
 FEATURES.extend(["shift", "depot"])
 FEATURES.append("routecached")
 FEATURES.extend(["source", "export"])
+FEATURES.append("saydetour")      # /v1/say?kind=detour: the bus is sent round a closed road (0.13.3, plan 012)
 FEATURES.append("voice")          # /v1/voice (the voice of a country, downloaded while asked), /v1/say (a WAV): the stop announcer (0.13)        # ?src=auto|db|live on nearby and route (0.12); POST /v1/export (0.12)
 FEATURES.append("nearbycached")    # /v1/nearby?..&cached=1: from this computer only (0.10.3)      # /v1/route?id=..&cached=1: from this computer only (0.10.1)
 
