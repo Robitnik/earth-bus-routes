@@ -36,6 +36,10 @@
             :title="s.voice.supported ? t('voice.hint') : t('voice.needsService')" :aria-label="t('voice')"
             :options="[{ value: 'on', label: t('voice.on') }, { value: 'off', label: t('voice.off') }]"
             @pick="v => call('uiVoice', v)" />
+          <Pick v-if="s && s.boards" icon="🪧" :value="s.boards.on ? 'on' : 'off'" :disabled="!s.boards.supported"
+            :title="t('boards.hint')" :aria-label="t('boards')"
+            :options="[{ value: 'on', label: t('boards.on') }, { value: 'off', label: t('boards.off') }]"
+            @pick="v => call('uiBoards', v)" />
           <Pick icon="🌐" :value="isAuto() ? 'auto' : lang" :title="t('lang')" :aria-label="t('lang')" :options="langOptions" @pick="pickLang" />
           <button class="btn ghost" @click="close">{{ t("close") }}</button>
         </div>

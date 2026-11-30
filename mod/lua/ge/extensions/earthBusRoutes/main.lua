@@ -40,6 +40,7 @@ local voice = require('earthBusRoutes/voice')               -- the stop announce
 local informer = require('earthBusRoutes/informer')
 local dutyrun = require('earthBusRoutes/dutyrun')           -- duties: several lines and buses out of one station (plan 010)
 local fleetrun = require('earthBusRoutes/fleetrun')         -- the physical AI buses that take trips of the net over (plan 007 T4/T5)
+local boardrun = require('earthBusRoutes/boardrun')         -- departure boards at the stops: electronic at stations, paper at stops (plan 015)
 
 local S = {
   earth = false, reason = 'not checked', warned = false,
@@ -203,6 +204,7 @@ local function buildModel()
   -- where the data comes from (the choice is the player's; the service must be 0.12+) and the export of the route on screen
   model.source = { choice = datasvc.source, supported = datasvc.has('source') == true }
   model.voice = { on = voice.on, supported = voice.supported(), state = voice.status() }
+  model.boards = boardrun.model()
   model.export = S.sel and S.sel.export or nil
   model.canExport = datasvc.has('export') == true
   model.features = datasvc.state.features
@@ -1224,6 +1226,12 @@ function M.uiVoice(on)
   publish()
 end
 
+-- The departure boards at the stops on or off (kept in a file)
+function M.uiBoards(on)
+  boardrun.setOn(on == true or on == 'on')
+  publish()
+end
+
 -- Export the hand-made route on screen as files for the hand-made layer of the route database (the service writes them into its
 -- export folder, with a README on how to send them in). The result (or an error code) is shown on the card: S.sel.export.
 function M.uiExport()
@@ -1936,6 +1944,7 @@ function M.onUpdate(dtReal, dtSim)
   busnetrun.frame(dtReal or 0)
   voice.frame(dtReal or 0)
   fleetrun.frame(dtReal or 0)
+  boardrun.frame(dtReal or 0)
   -- a partial answer of the stops round you: asked again while the menu is open
   if S.nearbyAgain then
     if not datasvc.watching or S.trip then S.nearbyAgain = nil
@@ -1973,6 +1982,7 @@ function M.onExtensionLoaded()
   pcall(texts.load)
   pcall(datasvc.loadPrefs)
   pcall(voice.load)
+  pcall(boardrun.load)
   refreshEarth()
   readOptions()
   datasvc.ping(function() end)            -- which features the service has (instant searches, progress)
@@ -1999,6 +2009,7 @@ function M.onBeamNGEarthTeleported()
   shiftrun.onTeleport()
   busnetrun.onTeleport()
   fleetrun.onTeleport()
+  pcall(boardrun.clear)
 end
 
 -- The bus of the trip was reset (the player's recovery, BeamNG.Earth's rescue): its screens get the route again a moment later
@@ -2020,8 +2031,12 @@ end
 -- (if the game or Earth tells the graph was loaded again: the fleet also notices a change by itself)
 function M.onNavgraphReloaded() fleetrun.onGraphReload() end
 
+-- the level ends: the boards are objects of it
+function M.onClientEndMission() pcall(boardrun.clear) end
+
 function M.onExtensionUnloaded()
   pcall(fleetrun.shutdown)
+  pcall(boardrun.shutdown)
   endClockAndGps()
   datasvc.reset()
   S.trip, S.starting, S.shift = nil, nil, nil
@@ -2029,6 +2044,7 @@ end
 
 -- Shifts with a dispatcher (plan 006 B): the logic is in shift.lua, the game side in shiftrun.lua; main lends it what it needs.
 busnetrun.attach(M, S, { publish = publish })
+boardrun.attach(M, S)
 fleetrun.attach(M, S, { publish = publish })
 shiftrun.attach(M, S, { publish = publish, loadRoute = loadRoute, beginTrip = beginTrip, buildPlan = buildPlan, currentTrips = currentTrips,
   goPlay = goPlay, endClockAndGps = endClockAndGps, dutySwap = function(sh, nxt) dutyrun.swap(sh, nxt) end,

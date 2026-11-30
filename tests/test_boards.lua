@@ -152,12 +152,12 @@ function T.after_midnight_the_board_shows_the_early_trips_of_the_next_day()
   local sp = boards.spots({ r }, CENTRE, 300)[1]
   -- (schedule.generate puts no trips after midnight into a day: a stub with a late and an early trip)
   local function trips(_, day)
-    if day == 3 then return { { start = 23 * 3600 + 50 * 60, dep = { 0, 60, 120, 180, 240 }, arr = { 0, 60, 120, 180, 240 } } } end
+    if day == 3 then return { { start = 23 * 3600 + 58 * 60, dep = { 0, 60, 120, 180, 240 }, arr = { 0, 60, 120, 180, 240 } } } end
     return { { start = 10 * 60, dep = { 0, 60, 120, 180, 240 }, arr = { 0, 60, 120, 180, 240 } } }
   end
   local rows = boards.departures(sp, 23.9 * 3600, 3, 8, trips, nil)
   assert(#rows == 2, #rows)
-  assert(rows[1].at == 23 * 3600 + 50 * 60 and rows[2].at == 86400 + 600, 'the last of today, the first of tomorrow: ' .. rows[2].at)
+  assert(rows[1].at == 23 * 3600 + 58 * 60 and rows[2].at == 86400 + 600, 'the last of today, the first of tomorrow: ' .. rows[2].at)
   assert(boards.clockLabel(rows[2].at) == '00:10')
   local rows2 = boards.departures(sp, 8 * 3600, 3, 8, trips, nil)
   assert(#rows2 == 0, 'nothing within two hours at 08:00')
