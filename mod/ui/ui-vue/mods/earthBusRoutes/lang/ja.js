@@ -457,6 +457,7 @@ export default {
   "note.Wheelchair passenger left behind": "車いすの乗客を置き去り",
   "note.Bag handed in": "忘れ物を届けた",
   "note.Group served": "団体客を対応",
+  "note.Drove through a closed road": "通行止めの道路を走行",
   "res.tickets": "販売した切符",
   "res.connections": "乗り継ぎ成功",
   "note.No signal": "方向指示器なし",

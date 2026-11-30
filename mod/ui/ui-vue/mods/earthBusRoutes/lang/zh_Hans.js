@@ -457,6 +457,7 @@ export default {
   "note.Wheelchair passenger left behind": "轮椅乘客被留下",
   "note.Bag handed in": "已交还行李",
   "note.Group served": "团体乘客已服务",
+  "note.Drove through a closed road": "驶入封闭道路",
   "res.tickets": "售出车票",
   "res.connections": "接驳成功次数",
   "note.No signal": "未打转向灯",

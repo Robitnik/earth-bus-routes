@@ -457,6 +457,7 @@ export default {
   "note.Wheelchair passenger left behind": "Pasażer na wózku pozostawiony",
   "note.Bag handed in": "Bagaż oddany",
   "note.Group served": "Obsłużono grupę",
+  "note.Drove through a closed road": "Przejazd zamkniętą drogą",
   "res.tickets": "Sprzedane bilety",
   "res.connections": "Zachowane przesiadki",
   "note.No signal": "Brak kierunkowskazu",

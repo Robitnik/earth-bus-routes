@@ -109,6 +109,14 @@
           <span>{{ radio.text }}</span>
         </div>
       </transition>
+      <!-- a detour (plan 012): why, and which stops the bus does not call at, until it has left the stop after the closure -->
+      <div v-if="d.detour" class="detour" role="status">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V9.5a3 3 0 0 1 3-3h7M9.5 3.5L12.5 6.5 9.5 9.5" /></svg>
+        <div class="dt-body">
+          <b>{{ tr("hud.detour") }}</b> · {{ tr("hud.detourWhy." + (d.detour.reason === "accident" ? "accident" : "works"), { from: d.detour.from, to: d.detour.to }) }}
+          <div class="dt-skip">{{ tr("hud.detourSkip", { stops: d.detour.stops }) }}</div>
+        </div>
+      </div>
 
       <!-- the line diagram: the next stop opened up at the top, the stops after it on the line's colour -->
       <section class="line" :key="d.index">
@@ -125,12 +133,13 @@
             </div>
           </div>
         </div>
-        <div v-for="(s, i) in shown" :key="s.index" class="stop" :class="{ current: i === 0, far: i > 3, 'is-here': i === 0 && atStop, long: i === 0 && longName }">
+        <div v-for="(s, i) in shown" :key="s.index" class="stop" :class="{ current: i === 0, far: i > 3, 'is-here': i === 0 && atStop, long: i === 0 && longName, skipped: s.skipped }">
           <span class="dot"></span>
           <div class="body">
             <div class="row">
               <span class="name">{{ s.name }}</span>
-              <span v-if="i === 0 && delay" class="delay" :class="delay.cls">{{ delay.text }}</span>
+              <span v-if="s.skipped" class="pstate">{{ tr("hud.notServed") }}</span>
+              <span v-else-if="i === 0 && delay" class="delay" :class="delay.cls">{{ delay.text }}</span>
               <span v-else-if="s.sched" class="time">{{ timeLabel(s.sched) }}</span>
             </div>
             <template v-if="i === 0 && d.next">
@@ -632,6 +641,13 @@ onMounted(() => {
     &.long .name { font-size: 18px; }
     &.is-here .name { color: var(--line); }
   }
+  // closed by a detour (plan 012): struck out, the line's colour dimmed, a hollow grey dot
+  &.skipped {
+    color: var(--muted);
+    .name { text-decoration: line-through; }
+    .dot { border-color: var(--muted); }
+    .pstate { flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #ffb35c; }
+  }
 }
 .delay {
   flex: none;
@@ -847,6 +863,24 @@ onMounted(() => {
   &.event { background: #3a3220; color: #ffd98a; }
   &.good { background: #1f3a2a; color: #9be3b2; }
   &.bad { background: #3a2320; color: #ffb199; }
+}
+// the detour's banner: amber like the road works signs, until the bus has left the stop after the closure
+.detour {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 10px 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border-left: 4px solid #ff9d1c;
+  background: #3a2a14;
+  color: #ffd79a;
+  font-size: 13px;
+  line-height: 1.25;
+  svg { flex: none; width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  b { color: #ffb35c; text-transform: uppercase; letter-spacing: 0.5px; font-size: 12px; }
+  .dt-body { min-width: 0; }
+  .dt-skip { margin-top: 2px; color: #e6c59a; font-size: 12px; }
 }
 .note-enter-active { transition: opacity 0.2s, transform 0.2s; }
 .note-enter-from { opacity: 0; transform: translateY(6px); }

@@ -464,4 +464,111 @@ function T.an_old_service_without_roads_drops_the_closure()
   assert(#d.asked == 0 and e.dropped)
 end
 
+-- ---- in the game's loop (main.lua with a fake world and data service) -----------------------------------------------------------------
+
+-- the routing server's answer to /v1/path?pts=a;via;b: the three points joined by straight lines (a detour well clear of the line)
+local function echoPath(path)
+  local pts = {}
+  for la, lo in path:gmatch('(%-?%d+%.%d+),(%-?%d+%.%d+)') do pts[#pts + 1] = { tonumber(la), tonumber(lo) } end
+  return { source = 'osrm', points = pts }
+end
+
+function T.in_the_game_the_gps_the_screens_the_toast_and_the_hud_follow_the_detour()
+  local osm = require('earthBusRoutes/osm')
+  H.reset()
+  H.earth()
+  local relation = H.fixture('route_6964117')
+  local r0 = osm.parseRoute(relation)
+  local env = { pose = { lat = r0.stops[1].lat, lon = r0.stops[1].lon, speed = 0 }, gps = {}, toasts = {}, hud = {}, displays = {}, asked = {} }
+  local ds = {
+    state = { up = true, features = { path = true } },
+    has = function(f) return f ~= 'saydetour' end,
+    update = function() end, reset = function() end, forget = function() end, busy = function() return false end, drop = function() end,
+    ping = function(cb) cb({}) end,
+    nearby = function(lat, lon, cb) cb(H.fixture('nachod_around_slim3'), {}) end,
+    stations = function(lat, lon, cb) cb({ elements = {} }, {}) end,
+    route = function(id, cb) cb(relation, {}) end,
+    get = function(path, cb)
+      if path:find('/v1/path', 1, true) == 1 then env.asked[#env.asked + 1] = path cb(echoPath(path), {}) else cb(nil, { error = 'none' }) end
+    end,
+  }
+  local veh = { getID = function() return 7 end }
+  local world = setmetatable({
+    pose = function() return { lat = env.pose.lat, lon = env.pose.lon, speed = env.pose.speed } end,
+    place = function() return 'Náchod' end, weekday = function() return 2 end, nowSec = function() return 8 * 3600 end,
+    options = function() return {} end, navigate = function() end,
+    toast = function(text) env.toasts[#env.toasts + 1] = text end,
+    gpsRoute = function(points) env.gps[#env.gps + 1] = points return true end,
+    teleport = function() return true end,
+    vehicleInfo = function() return { bus = true, name = 'bus', id = 7 } end,
+    vehicle = function() return veh end,
+    busDisplay = function(v, route, stops) env.displays[#env.displays + 1] = stops end,
+  }, { __index = function() return function() end end })
+  package.loaded['earthBusRoutes/datasvc'] = ds
+  package.loaded['earthBusRoutes/world'] = world
+  package.loaded['earthBusRoutes/shiftrun'] = nil
+  package.loaded['earthBusRoutes/dutyrun'] = nil
+  package.loaded['earthBusRoutes/detourrun'] = nil      -- (the tests above gave it a fake service)
+  _G.jsonReadFile = function() error('no file') end
+  _G.jsonWriteFile = function() return true end
+  _G.guihooks = { trigger = function(name, data) if name == 'EarthBusRoutesHud' then env.hud[#env.hud + 1] = data end end }
+  _G.beamngEarth_api.ready = function() return true end
+  local chance = detour.CHANCE
+  detour.CHANCE = { other = 1 }                          -- this trip meets a closure
+  local ok, err = pcall(function()
+    local m = H.load('mod/lua/ge/extensions/earthBusRoutes/main.lua')
+    m.onExtensionLoaded()
+    m.onBeamNGEarthWorldReady()
+    m.uiOpen()
+    for _, st in ipairs(m.model().stations) do if st.lineCount > 0 then m.uiSelectStation(st.id) break end end
+    m.uiSelectRoute(m.model().lines[1].variants[1].id)
+    m.uiSetStartMode('first')
+    m.uiStart()
+    assert(m.model().tripActive, 'the trip runs')
+    local t = m.tripState()
+    local r = t.route
+    -- drive along the line, a few metres a frame, until the detour is in
+    local along = r.stops[t.startIndex].along
+    local applied
+    for _ = 1, 40000 do
+      local la, lo = geo.pointAt(r.path, r.cum, along)
+      env.pose.lat, env.pose.lon, env.pose.speed = la, lo, 10
+      m.onUpdate(0.5, 0.5)
+      if not m.model().tripActive then break end
+      local st = m.tripState()
+      if st.route.detoured then applied = st break end
+      along = along + 5
+    end
+    assert(applied, 'the detour went in (asked ' .. #env.asked .. ')')
+    assert(#env.asked >= 1)
+    m.onUpdate(0.1, 0.1)                                 -- the trip's 'detour' event is handled in the next frame
+    local found = false
+    for _, x in ipairs(env.toasts) do if x:find('Detour', 1, true) then found = true end end
+    assert(found, 'a toast says it')
+    local hud = env.hud[#env.hud]
+    assert(hud.detour and hud.detour.stops ~= '', 'the HUD banner')
+    local gps = env.gps[#env.gps]
+    -- the closed stops are on neither the GPS nor the screens
+    local skippedNames = {}
+    for _, s in ipairs(hud.stops) do if s.skipped then skippedNames[#skippedNames + 1] = s.name end end
+    assert(#skippedNames >= 1, 'the closed stops are struck out')
+    for _, nm in ipairs(skippedNames) do
+      for _, p in ipairs(gps) do assert(p.name ~= nm, 'the GPS leads past ' .. nm) end
+      for _, sd in ipairs(env.displays[#env.displays]) do assert(sd.name ~= nm, 'the screens show ' .. nm) end
+    end
+    local guide = 0
+    for _, p in ipairs(gps) do if not p.name then guide = guide + 1 end end
+    assert(guide >= 1, 'the GPS goes through the detour')
+    m.uiCancelTrip()
+  end)
+  detour.CHANCE = chance
+  package.loaded['earthBusRoutes/datasvc'] = nil
+  package.loaded['earthBusRoutes/world'] = nil
+  package.loaded['earthBusRoutes/shiftrun'] = nil
+  package.loaded['earthBusRoutes/dutyrun'] = nil
+  pcall(function() require('earthBusRoutes/careersvc').reset() end)
+  _G.jsonReadFile, _G.jsonWriteFile = nil, nil
+  assert(ok, tostring(err))
+end
+
 return T
